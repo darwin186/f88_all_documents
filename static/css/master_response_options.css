@@ -1,0 +1,107 @@
+/* Master Data · Danh mục phản hồi PGD. Font kế thừa từ trang (Inter). */
+.mro { --mro-ink: #17231c; --mro-muted: #6b7a72; --mro-line: #e3ebe6; --mro-soft: #f4f8f5; --mro-green-soft: #e8f5ee; max-width: 1240px; margin: 0 auto; color: var(--mro-ink); }
+.mro-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.mro-head h1 { margin: 0; font-size: 24px; font-weight: 750; letter-spacing: -.01em; }
+.mro-head p { margin: 6px 0 0; color: var(--mro-muted); font-size: 12px; }
+
+.mro-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.mro-panel { background: #fff; border: 1px solid var(--mro-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 40, 28, .04), 0 8px 24px -18px rgba(16, 40, 28, .18); }
+
+/* ---- Danh sách ---- */
+.mro-list { padding: 14px; }
+.mro-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 2px 12px; }
+.mro-search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px; border: 1px solid var(--mro-line); border-radius: 9px; background: var(--mro-soft); transition: border-color .15s, background .15s, box-shadow .15s; }
+.mro-search:focus-within { border-color: var(--ui-primary); background: #fff; box-shadow: 0 0 0 3px var(--ui-focus-ring); }
+.mro-search svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--mro-muted); stroke-width: 1.8; stroke-linecap: round; }
+.mro-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 12px; color: var(--mro-ink); }
+.mro-filter { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--mro-soft); border: 1px solid var(--mro-line); }
+.mro-filter button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--mro-muted); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
+.mro-filter button b { min-width: 16px; padding: 0 4px; border-radius: 99px; background: rgba(0, 0, 0, .06); font-size: 10px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.mro-filter button.is-on { background: #fff; color: var(--mro-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.mro-filter button.is-on b { background: var(--mro-green-soft); color: var(--ui-primary); }
+
+.mro-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mro-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto 16px; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid transparent; border-radius: 11px; color: inherit; text-decoration: none; transition: background .15s, border-color .15s; }
+.mro-item:hover { background: var(--mro-soft); }
+.mro-item:focus-visible { outline: 2px solid var(--ui-focus-ring); outline-offset: 1px; }
+.mro-item.is-current { background: var(--mro-green-soft); border-color: #bfe3cf; }
+.mro-order { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--mro-soft); border: 1px solid var(--mro-line); color: var(--mro-muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mro-item.is-current .mro-order { background: var(--ui-primary); border-color: var(--ui-primary); color: #fff; }
+.mro-main { min-width: 0; display: grid; gap: 3px; }
+.mro-main strong { font-size: 13px; font-weight: 650; line-height: 1.4; }
+.mro-meta { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--mro-muted); font-size: 11px; }
+.mro-meta code { flex: none; font-family: var(--ui-font-code); font-size: 10px; color: #8a968f; }
+.mro-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mro-desc::before { content: "·"; margin-right: 8px; }
+.mro-quote { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-left: 9px; border-left: 2px solid #f2c98a; color: #4d5a53; font-size: 12px; line-height: 1.5; }
+.mro-uses { color: var(--mro-muted); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mro-uses b { color: var(--mro-ink); font-size: 13px; font-weight: 700; }
+.mro-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 99px; background: var(--mro-green-soft); color: #00703e; font-size: 10px; font-weight: 650; white-space: nowrap; }
+.mro-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.mro-pill.is-off { background: #f1f3f2; color: #7c8781; }
+.mro-item.is-off strong { color: var(--mro-muted); }
+.mro-chev { width: 16px; height: 16px; fill: none; stroke: #b3bfb8; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s, stroke .15s; }
+.mro-item:hover .mro-chev, .mro-item.is-current .mro-chev { stroke: var(--ui-primary); transform: translateX(2px); }
+.mro-empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--mro-muted); font-size: 12px; }
+
+/* ---- Khung chỉnh sửa ---- */
+.mro-editor { position: sticky; top: 92px; padding: 18px; }
+.mro-editor-head { display: flex; align-items: flex-start; gap: 11px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--mro-line); }
+.mro-editor-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--mro-green-soft); color: var(--ui-primary); font-size: 15px; }
+.mro-editor-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mro-editor-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.mro-editor-head p { margin: 2px 0 0; color: var(--mro-muted); font-size: 11px; }
+.mro-editor-head code { font-family: var(--ui-font-code); font-size: 10px; padding: 1px 6px; border-radius: 5px; background: var(--mro-soft); border: 1px solid var(--mro-line); color: var(--mro-muted); }
+.mro-dirty { margin-left: auto; align-self: center; padding: 2px 8px; border-radius: 99px; background: #fff7e6; color: #b45309; font-size: 10px; font-weight: 650; white-space: nowrap; }
+
+.mro-field { display: grid; gap: 6px; margin-top: 14px; }
+.mro-field > label, .mro-label, .mro-label-row label { font-size: 11px; font-weight: 600; color: #3d4a43; }
+.mro-label-row { display: flex; justify-content: space-between; align-items: baseline; }
+.mro-label-row small { color: var(--mro-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.mro-req { color: var(--ui-danger-text); }
+.mro-field input[type=text], .mro-field input[type=number], .mro-field textarea { width: 100%; box-sizing: border-box; padding: 8px 11px; border: 1px solid #d3ddd7; border-radius: 9px; background: #fff; color: var(--mro-ink); font: inherit; font-size: 12px; line-height: 1.5; outline: 0; transition: border-color .15s, box-shadow .15s; }
+.mro-field textarea { min-height: 84px; resize: vertical; field-sizing: content; max-height: 220px; }
+.mro-field input:focus, .mro-field textarea:focus { border-color: var(--ui-primary); box-shadow: 0 0 0 3px var(--ui-focus-ring); }
+.mro-field.has-error input, .mro-field.has-error textarea { border-color: var(--ui-danger-text); }
+.mro-err { color: var(--ui-danger-text); font-size: 11px; }
+.mro-error { margin-top: 12px; padding: 9px 11px; border-radius: 9px; background: var(--ui-danger-soft); border: 1px solid var(--ui-danger-border); color: var(--ui-danger-text); font-size: 11px; }
+
+.mro-preview { margin-top: 12px; padding: 10px; border: 1px dashed #d3ddd7; border-radius: 11px; background: var(--mro-soft); }
+.mro-preview-tag { display: block; margin-bottom: 7px; color: var(--mro-muted); font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.mro-preview-box { padding: 10px; border-radius: 8px; background: #fff; border: 1px solid var(--mro-line); }
+.mro-preview-label { font-size: 10px; font-weight: 600; color: #3d4a43; }
+.mro-preview-input { height: 28px; margin-top: 5px; border: 1px solid #dfe6e2; border-radius: 6px; background: #fbfcfb; }
+.mro-preview-warn { display: flex; gap: 7px; margin: 8px 0 0; padding: 7px 9px; border-radius: 7px; background: #fff8eb; border: 1px solid #f6dfb5; color: #8a4b08; font-size: 11px; line-height: 1.5; white-space: pre-line; }
+.mro-preview-warn svg { width: 14px; height: 14px; flex: none; margin-top: 2px; fill: none; stroke: #d97706; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mro-preview-warn .is-empty { color: #b9a27e; font-style: italic; }
+.mro-grid { display: grid; grid-template-columns: 132px 1fr; gap: 14px; }
+.mro-stepper { display: flex; height: 36px; border: 1px solid #d3ddd7; border-radius: 9px; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.mro-stepper:focus-within { border-color: var(--ui-primary); box-shadow: 0 0 0 3px var(--ui-focus-ring); }
+.mro-stepper button { width: 32px; flex: none; border: 0; background: var(--mro-soft); color: var(--mro-muted); font: inherit; font-size: 15px; cursor: pointer; }
+.mro-stepper button:hover { background: var(--mro-green-soft); color: var(--ui-primary); }
+.mro-field .mro-stepper input[type=number] { min-width: 0; border: 0; border-radius: 0; box-shadow: none; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.mro-stepper input::-webkit-inner-spin-button, .mro-stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.mro-switch { display: inline-flex; align-items: center; gap: 9px; height: 36px; font-size: 12px; font-weight: 550; cursor: pointer; user-select: none; }
+.mro-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.mro-switch-ui { position: relative; flex: none; width: 34px; height: 20px; border-radius: 99px; background: #cfd8d3; transition: background .2s; }
+.mro-switch-ui::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: transform .2s cubic-bezier(.3, .7, .3, 1); }
+.mro-switch input:checked + .mro-switch-ui { background: var(--ui-primary); }
+.mro-switch input:checked + .mro-switch-ui::after { transform: translateX(14px); }
+.mro-switch input:focus-visible + .mro-switch-ui { outline: 2px solid var(--ui-focus-ring); outline-offset: 2px; }
+
+.mro-note { display: flex; gap: 9px; margin-top: 16px; padding: 10px 12px; border-radius: 10px; background: #f3f8fd; border: 1px solid #dbe8f5; }
+.mro-note svg { width: 15px; height: 15px; flex: none; margin-top: 1px; fill: none; stroke: var(--ui-info-strong); stroke-width: 1.7; stroke-linecap: round; }
+.mro-note p { margin: 0; color: #3e5366; font-size: 11px; line-height: 1.55; }
+
+.mro-actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.mro-kbd { margin-left: auto; padding: 2px 6px; border: 1px solid var(--mro-line); border-bottom-width: 2px; border-radius: 5px; color: var(--mro-muted); font-family: var(--ui-font-code); font-size: 9px; }
+
+@media (max-width: 960px) {
+  .mro-layout { grid-template-columns: 1fr; }
+  .mro-editor { position: static; }
+}
+@media (max-width: 640px) {
+  .mro-item { grid-template-columns: 28px minmax(0, 1fr) 16px; }
+  .mro-uses, .mro-pill { display: none; }
+}

@@ -4,66 +4,199 @@
 {% block top_nav %}{% include "app_documents/components/top_nav_v2.html" with master_data_nav=True %}{% endblock %}
 {% block main_extra_class %}pt-20{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="{% static 'css/master_email_templates.css' %}?v=20261008-1">
-  <script src="{% static 'app_document_campaigns/js/email_rich_editor.js' %}?v=20261015-1" defer></script>
-  <script src="{% static 'js/master_email_templates.js' %}?v=20261008-2" defer></script>
+  <link rel="stylesheet" href="{% static 'css/email_tiptap_editor.css' %}?v=20261215-2">
+  <link rel="stylesheet" href="{% static 'css/master_email_templates.css' %}?v=20261215-4">
+  <script src="{% static 'app_document_campaigns/js/email_rich_editor.js' %}?v=20261215-1" defer></script>
+  <script src="{% static 'vendor/tiptap/tiptap-3.35.2.min.js' %}" defer></script>
+  <script src="{% static 'js/email_tiptap_editor.js' %}?v=20261215-5" defer></script>
+  <script src="{% static 'js/master_email_templates.js' %}?v=20261215-1" defer></script>
 {% endblock %}
 {% block content %}
-<div class="met-page" data-master-email-templates>
-  <header class="met-page-head"><div><p>MASTER DATA</p><h1>Template email</h1><span>Tạo mẫu dùng chung và mapping vào từng bước của Book lỗi.</span></div><a class="met-new-button" href="?new=1">+ Tạo template</a></header>
+<div class="met" data-master-email-templates>
 
-  <div class="met-layout">
-    <aside class="met-list-pane">
-      <div class="met-list-head"><strong>Danh sách template</strong><small>{{ templates|length }} mẫu</small></div>
-      <div class="met-list" role="list">
-        {% for item in templates %}
-          <article class="met-template-item {% if editing and item.pk == editing.pk %}is-selected{% endif %}" data-template-item data-template-id="{{ item.pk }}">
-            <button type="button" class="met-template-select" data-template-select aria-expanded="{% if editing and item.pk == editing.pk %}true{% else %}false{% endif %}">
-              <span class="met-template-type">{{ item.get_email_type_display }}</span>
-              <strong>{{ item.name }}</strong>
-              <span class="met-badges">
-                {% if item.is_default %}<span class="met-badge is-default">Mặc định</span>{% endif %}
-                {% if item.is_active %}<span class="met-badge is-active">Đang sử dụng</span>{% else %}<span class="met-badge">Ngừng sử dụng</span>{% endif %}
-                <span class="met-version">v{{ item.version }}</span>
+  {# ── Cột trái: danh sách template, nhóm theo bước gửi ── #}
+  <aside class="met-rail" aria-label="Danh sách template">
+    <div class="met-rail-head">
+      <div><p class="met-eyebrow">MASTER DATA</p><h1>Template email</h1></div>
+      <a class="ui-btn ui-btn-primary ui-btn-sm" href="?new=1" data-met-nav>+ Tạo mới</a>
+    </div>
+    <label class="met-search">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder="Tìm template…" aria-label="Tìm template" data-met-search>
+    </label>
+    <nav class="met-rail-list">
+      {% regroup templates|dictsort:"email_type" by get_email_type_display as groups %}
+      {% for group in groups %}
+        <section class="met-group" data-met-group>
+          <h2>{{ group.grouper }}</h2>
+          {% for item in group.list %}
+            <a class="met-item{% if editing and item.pk == editing.pk %} is-current{% endif %}{% if not item.is_active %} is-off{% endif %}" href="?edit={{ item.pk }}" data-met-nav data-met-item="{{ item.name|lower }} {{ item.subject_template|lower }}"{% if editing and item.pk == editing.pk %} aria-current="page"{% endif %}>
+              <span class="met-dot" title="{% if item.is_active %}Đang sử dụng{% else %}Ngừng sử dụng{% endif %}"></span>
+              <span class="met-item-text">
+                <strong>{{ item.name }}</strong>
+                <small>v{{ item.version }}{% if item.is_default %} · Mặc định{% endif %}{% if not item.is_active %} · Ngừng dùng{% endif %} · {{ item.updated_at|date:"d/m H:i" }}</small>
               </span>
-            </button>
-            <a class="met-edit-link {% if editing and item.pk == editing.pk %}is-visible{% endif %}" data-template-edit href="?edit={{ item.pk }}">Chỉnh sửa</a>
-          </article>
-        {% empty %}<p class="met-empty-list">Chưa có template. Hãy tạo mẫu đầu tiên.</p>{% endfor %}
-      </div>
-    </aside>
+            </a>
+          {% endfor %}
+        </section>
+      {% empty %}
+        <p class="met-rail-empty">Chưa có template nào.</p>
+      {% endfor %}
+      <p class="met-rail-empty" data-met-no-result hidden>Không tìm thấy template phù hợp.</p>
+    </nav>
+  </aside>
 
-    <section class="met-editor-pane">
-      {% if editor_open %}
-        <form method="post" class="met-editor-form" data-master-template-form>{% csrf_token %}
-          {% if editing %}<input type="hidden" name="template_id" value="{{ editing.id }}">{% endif %}
-          <div class="met-editor-head"><div><p>{% if editing %}CHỈNH SỬA TEMPLATE{% else %}TẠO TEMPLATE{% endif %}</p><h2>{% if editing %}{{ editing.name }}{% else %}Template mới{% endif %}</h2></div><a href="{% url 'master_data_email_templates' %}" class="met-close-editor" aria-label="Đóng">×</a></div>
-          <div class="met-compose-layout">
-            <div class="met-fields">
-              <div class="met-field-grid">
-                <label>Tên template{{ form.name }}{% for error in form.name.errors %}<small>{{ error }}</small>{% endfor %}</label>
-                <label>Bước gửi email{{ form.email_type }}{% for error in form.email_type.errors %}<small>{{ error }}</small>{% endfor %}</label>
-              </div>
-              <label class="met-wide-field">Tiêu đề email{{ form.subject_template }}{% for error in form.subject_template.errors %}<small>{{ error }}</small>{% endfor %}</label>
-              <div class="met-field-grid"><label>CC (email hoặc tham số){{ form.cc_template }}{% for error in form.cc_template.errors %}<small>{{ error }}</small>{% endfor %}</label><label>BCC (email hoặc tham số){{ form.bcc_template }}{% for error in form.bcc_template.errors %}<small>{{ error }}</small>{% endfor %}</label></div>
-              {% include "app_document_campaigns/components/rich_email_editor.html" with field=form.body_template label="Nội dung email" %}
-              {% for error in form.body_template.errors %}<small class="met-field-error">{{ error }}</small>{% endfor %}
-              <div class="met-variables" data-master-variables>
-                <span>Chèn tham số tại vị trí con trỏ</span>
-                <div data-variable-group="pgd_response">{% for key, label in pgd_email_variables.items %}<button type="button" data-met-variable="{{ key }}" title="{{ label }}">{{ key }}</button>{% endfor %}</div>
-                <div data-variable-group="area">{% for key, label in area_email_variables.items %}<button type="button" data-met-variable="{{ key }}" title="{{ label }}">{{ key }}</button>{% endfor %}</div>
-              </div>
-              <div class="met-switches"><label>{{ form.is_default }}<span>Template mặc định</span></label><label>{{ form.is_active }}<span>Đang sử dụng</span></label></div>
-              {% for error in form.non_field_errors %}<p class="met-field-error">{{ error }}</p>{% endfor %}
-            </div>
-            <aside class="met-preview" aria-live="polite"><div class="met-preview-head"><span>XEM TRƯỚC</span><strong>Dữ liệu mẫu</strong></div><dl><dt>CC</dt><dd data-master-preview-cc>—</dd><dt>BCC</dt><dd data-master-preview-bcc>—</dd><dt>Tiêu đề</dt><dd data-master-preview-subject>—</dd></dl><div class="met-preview-body" data-master-preview-body>Đang chuẩn bị nội dung…</div></aside>
+  {# ── Vùng làm việc ── #}
+  <section class="met-main">
+    {% if editor_open %}
+      <form method="post" class="met-form" id="met-form" data-master-template-form>{% csrf_token %}
+        {% if editing %}<input type="hidden" name="template_id" value="{{ editing.id }}">{% endif %}
+
+        <header class="met-bar">
+          <div class="met-bar-title">
+            <span class="met-chip">{% if editing %}{{ editing.get_email_type_display }} · v{{ editing.version }}{% else %}Template mới{% endif %}</span>
+            <label class="met-name">
+              <span class="sr-only">Tên template</span>
+              {{ form.name }}
+            </label>
+            {% for error in form.name.errors %}<small class="met-error">{{ error }}</small>{% endfor %}
           </div>
-          <div class="met-editor-actions"><a href="{% url 'master_data_email_templates' %}" class="met-cancel">Hủy</a><button type="submit" class="met-save-button" data-master-save>Lưu template</button></div>
-        </form>
-        {% if editing %}<form method="post" action="{% url 'master_data_email_template_test' editing.id %}" class="met-test-form" data-master-test-form>{% csrf_token %}<span>Gửi thử bằng dữ liệu mẫu</span><input type="email" name="tester_email" required placeholder="tester@f88.vn" aria-label="Email tester"><button type="submit" class="met-test-button">Gửi thử</button></form>{% endif %}
-      {% else %}<div class="met-editor-empty"><div><span>✉</span><h2>Chọn một template để chỉnh sửa</h2><p>Chọn mẫu ở danh sách bên trái, sau đó bấm “Chỉnh sửa”.</p></div></div>{% endif %}
-    </section>
-  </div>
+          <div class="met-bar-actions">
+            <span class="met-dirty" data-met-dirty hidden>Chưa lưu</span>
+            {% if editing %}
+              <div class="met-pop" data-met-pop>
+                <button type="button" class="ui-btn ui-btn-secondary" data-met-pop-toggle aria-expanded="false">
+                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+                  Gửi thử
+                </button>
+                <div class="met-pop-panel" data-met-pop-panel hidden>
+                  <strong>Gửi thử bằng dữ liệu mẫu</strong>
+                  <p>Gửi bản đã lưu gần nhất, tiêu đề có thêm “[TEST TEMPLATE]”.</p>
+                  <input type="email" name="tester_email" form="met-test-form" required placeholder="tester@f88.vn" aria-label="Email nhận thử">
+                  <button type="submit" form="met-test-form" class="ui-btn ui-btn-secondary ui-btn-block" data-met-test-submit>Gửi email thử</button>
+                  <small class="met-pop-note" data-met-test-note hidden>Có thay đổi chưa lưu: email thử sẽ dùng bản đã lưu.</small>
+                </div>
+              </div>
+            {% endif %}
+            <a href="{% url 'master_data_email_templates' %}" class="ui-btn ui-btn-ghost" data-met-nav>Đóng</a>
+            <button type="submit" class="ui-btn ui-btn-primary" data-master-save title="Ctrl + S">Lưu template</button>
+          </div>
+        </header>
+
+        {% if form.non_field_errors %}
+          <div class="met-alert" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+        {% endif %}
+
+        <div class="met-work">
+          {# Soạn thư #}
+          <div class="met-compose">
+            <div class="met-settings">
+              <div class="met-step">
+                <label for="{{ form.email_type.id_for_label }}">Bước gửi</label>
+                {% include 'components/ui_select.html' with field=form.email_type search='off' clear='off' size='sm' %}
+              </div>
+              {% for error in form.email_type.errors %}<small class="met-error">{{ error }}</small>{% endfor %}
+              <label class="met-switch">{{ form.is_active }}<span class="met-switch-ui" aria-hidden="true"></span><span>Đang sử dụng</span></label>
+              <label class="met-switch">{{ form.is_default }}<span class="met-switch-ui" aria-hidden="true"></span><span>Mặc định cho bước này</span></label>
+            </div>
+
+            <div class="met-envelope">
+              <label class="met-row">
+                <span class="met-row-label">Tiêu đề</span>
+                {{ form.subject_template }}
+              </label>
+              {% for error in form.subject_template.errors %}<small class="met-error met-row-error">{{ error }}</small>{% endfor %}
+              <div class="met-cc" data-met-cc{% if form.cc_template.value or form.bcc_template.value or form.cc_template.errors or form.bcc_template.errors %} data-open{% endif %}>
+                <button type="button" class="met-cc-toggle" data-met-cc-toggle>+ CC / BCC</button>
+                <label class="met-row">
+                  <span class="met-row-label">CC</span>
+                  {{ form.cc_template }}
+                </label>
+                {% for error in form.cc_template.errors %}<small class="met-error met-row-error">{{ error }}</small>{% endfor %}
+                <label class="met-row">
+                  <span class="met-row-label">BCC</span>
+                  {{ form.bcc_template }}
+                </label>
+                {% for error in form.bcc_template.errors %}<small class="met-error met-row-error">{{ error }}</small>{% endfor %}
+              </div>
+            </div>
+
+            <div class="met-body">
+              {% include "app_document_campaigns/components/rich_email_editor.html" with field=form.body_template manual=True %}
+              {% for error in form.body_template.errors %}<small class="met-error">{{ error }}</small>{% endfor %}
+              <p class="met-tip">Mẹo: gõ <kbd>{% templatetag openvariable %}</kbd> để chèn tham số · <kbd>/</kbd> để đổi kiểu khối · bôi đen để định dạng nhanh · <kbd>Ctrl</kbd> + <kbd>S</kbd> để lưu</p>
+            </div>
+          </div>
+
+          {# Bảng phụ: xem trước / tham số #}
+          <aside class="met-side">
+            <div class="met-tabs" role="tablist">
+              <button type="button" role="tab" class="is-active" aria-selected="true" data-met-tab="preview">Xem trước</button>
+              <button type="button" role="tab" aria-selected="false" data-met-tab="variables">Tham số</button>
+              <span class="met-device" data-met-device-group>
+                <button type="button" class="is-active" data-met-device="desktop" aria-label="Xem trên máy tính" title="Máy tính"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+                <button type="button" data-met-device="mobile" aria-label="Xem trên điện thoại" title="Điện thoại"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></button>
+              </span>
+            </div>
+
+            <div class="met-panel" data-met-panel="preview" aria-live="polite">
+              <div class="met-mail" data-met-mail>
+                <div class="met-mail-head">
+                  <span class="met-avatar" aria-hidden="true">F88</span>
+                  <div>
+                    <strong>Hệ thống chứng từ</strong>
+                    <small>tới <span data-met-preview-to>—</span></small>
+                  </div>
+                  <em>Dữ liệu mẫu</em>
+                </div>
+                <h3 class="met-mail-subject" data-master-preview-subject>—</h3>
+                <dl class="met-mail-cc" data-met-preview-cc-wrap hidden><dt>CC</dt><dd data-master-preview-cc>—</dd><dt>BCC</dt><dd data-master-preview-bcc>—</dd></dl>
+                <div class="met-mail-body" data-master-preview-body>Đang chuẩn bị nội dung…</div>
+              </div>
+            </div>
+
+            <div class="met-panel" data-met-panel="variables" hidden>
+              <label class="met-search is-compact">
+                <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="search" placeholder="Tìm tham số…" aria-label="Tìm tham số" data-met-var-search>
+              </label>
+              <p class="met-var-hint">Bấm để chèn vào vị trí con trỏ (tiêu đề, CC/BCC hoặc nội dung).</p>
+              <ul class="met-vars" data-variable-group="pgd_response">
+                {% for key, label in pgd_email_variables.items %}<li><button type="button" data-met-variable="{{ key }}" data-label="{{ label }}"><span>{{ label }}</span><code>{{ key }}</code><small data-met-sample="{{ key }}"></small></button></li>{% endfor %}
+              </ul>
+              <ul class="met-vars" data-variable-group="area">
+                {% for key, label in area_email_variables.items %}<li><button type="button" data-met-variable="{{ key }}" data-label="{{ label }}"><span>{{ label }}</span><code>{{ key }}</code><small data-met-sample="{{ key }}"></small></button></li>{% endfor %}
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </form>
+      {% if editing %}<form method="post" action="{% url 'master_data_email_template_test' editing.id %}" id="met-test-form" data-master-test-form hidden>{% csrf_token %}</form>{% endif %}
+      <div class="met-suggest" data-met-suggest role="listbox" aria-label="Chọn tham số" hidden></div>
+    {% else %}
+      <div class="met-gallery">
+        <div class="met-gallery-head">
+          <h2>Chọn template để chỉnh sửa</h2>
+          <p>Mỗi bước của Book lỗi dùng một template mặc định. Các kỳ đã mapping trước đó giữ nguyên nội dung snapshot.</p>
+        </div>
+        <div class="met-cards">
+          {% for item in templates %}
+            <a class="met-card{% if not item.is_active %} is-off{% endif %}" href="?edit={{ item.pk }}" data-met-nav>
+              <span class="met-card-step">{{ item.get_email_type_display }}</span>
+              <strong>{{ item.name }}</strong>
+              <span class="met-card-subject">{{ item.subject_template }}</span>
+              <span class="met-card-meta">
+                {% if item.is_default %}<span class="met-tag is-default">Mặc định</span>{% endif %}
+                {% if item.is_active %}<span class="met-tag is-active">Đang sử dụng</span>{% else %}<span class="met-tag">Ngừng sử dụng</span>{% endif %}
+                <span>v{{ item.version }} · {{ item.updated_at|date:"d/m/Y H:i" }}{% if item.updated_by %} · {{ item.updated_by.get_full_name|default:item.updated_by.username }}{% endif %}</span>
+              </span>
+            </a>
+          {% endfor %}
+          <a class="met-card is-new" href="?new=1" data-met-nav><span aria-hidden="true">+</span><strong>Tạo template mới</strong></a>
+        </div>
+      </div>
+    {% endif %}
+  </section>
 </div>
 {{ sample_parameters|json_script:"master-email-sample-parameters" }}
 {% endblock %}

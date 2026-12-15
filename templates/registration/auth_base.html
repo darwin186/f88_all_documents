@@ -1,0 +1,31 @@
+{% load static %}<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Đăng nhập{% endblock %} – Hệ thống chứng từ F88</title>
+  {% include "includes/favicon.html" %}
+  <script src="{% static 'js/liquid-transition.js' %}?v=20261214d"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/login.css' %}?v=20261214b">
+</head>
+<body class="login">
+<div class="login-layout">
+  <header class="login-header">
+    <a href="{% url 'home' %}"><img src="{% static 'img/f88-logo-green.svg' %}" alt="F88" width="96" height="40"></a>
+    <p>Hệ thống chứng từ</p>
+  </header>
+
+  <main class="login-card">
+    {% block panel %}{% endblock %}
+  </main>
+
+  <footer class="login-foot">
+    <span>© {% now "Y" %} F88 · Khối Vận hành</span>
+    <span>Cần hỗ trợ? Liên hệ: <a href="https://www.gapowork.vn/profile/750808925" target="_blank" rel="noopener noreferrer">Nguyễn Mạnh Đạt</a></span>
+  </footer>
+</div>
+<script src="{% static 'js/login.js' %}?v=20261214"></script>
+</body>
+</html>

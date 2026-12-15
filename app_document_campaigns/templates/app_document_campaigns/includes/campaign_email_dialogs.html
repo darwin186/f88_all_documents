@@ -12,6 +12,9 @@
         <p class="is-wide">Có thể nhập nhiều email, ngăn bằng dấu phẩy; hoặc chèn biến như <code>{% verbatim %}{{area_manager_email}}{% endverbatim %}</code> và <code>{% verbatim %}{{shop_manager_email}}{% endverbatim %}</code>.</p>
         <label class="is-wide">Subject{{ email_config_form.subject_template }}</label>
         {% include "app_document_campaigns/components/rich_email_editor.html" with field=email_config_form.body_template label="Nội dung email" %}
+        <h3 class="is-wide">Email nhắc lại PGD chưa phản hồi</h3>
+        <label class="is-wide">Subject nhắc lại{{ email_config_form.reminder_subject_template }}</label>
+        {% include "app_document_campaigns/components/rich_email_editor.html" with field=email_config_form.reminder_body_template label="Nội dung email nhắc lại" %}
         <div class="is-wide crm-email-variables"><span>Chèn tham số vào ô đang chọn</span><div>{% for key, label in email_variables.items %}<button type="button" data-email-variable="{{ key }}" title="{{ label }}">{{ key }}</button>{% endfor %}</div></div>
       </div>
       <aside class="crm-email-live-preview" aria-live="polite">
@@ -30,6 +33,13 @@
     <p class="crm-dialog-error" data-email-config-error hidden></p>
     <div class="crm-dialog-actions"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-close-email-dialog>Hủy</button><button type="submit" class="ui-btn ui-btn-primary">Lưu cấu hình</button></div>
   </form>
+</dialog>
+
+<dialog class="crm-email-dialog crm-reminder-dialog" data-reminder-check-dialog data-check-url="{% url 'document_campaigns:reminder_preflight' campaign.id %}">
+  <div class="crm-dialog-head"><div><span>KIỂM TRA TRƯỚC KHI NHẮC LẠI</span><h2>Nhắc lại PGD phản hồi lỗi</h2></div><button type="button" data-close-reminder-check aria-label="Đóng">×</button></div>
+  <div class="crm-email-preflight" data-reminder-check-content><p>Đang kiểm tra người nhận…</p></div>
+  <p class="crm-dialog-error" data-reminder-check-error hidden></p>
+  <div class="crm-dialog-actions"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-close-reminder-check>Hủy</button><button type="button" class="ui-btn ui-btn-primary" data-reminder-confirm disabled>Xác nhận gửi nhắc lại</button></div>
 </dialog>
 
 <dialog class="crm-email-dialog" data-email-preflight-dialog data-url="{% url 'document_campaigns:campaign_email_preflight' campaign.id %}">

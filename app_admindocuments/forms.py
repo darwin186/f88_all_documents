@@ -253,6 +253,20 @@ class AdmAdministrativeDocumentUpdateForm(forms.ModelForm):
             cleaned["reference_number"] = ref_doc.document_number_full
         if ref_doc and self.instance.pk and ref_doc.pk == self.instance.pk:
             self.add_error("reference_document", "Không thể tham chiếu chính văn bản này.")
+        signer = cleaned.get("signer_role")
+        if signer and self.instance.pk and signer.pk != self.instance.signer_role_id:
+            stored = AdmAdministrativeDocument.objects.get(pk=self.instance.pk)
+            if not stored.is_void:
+                if "/" in signer.code:
+                    self.add_error("signer_role", "Mã người ký không được chứa dấu “/”.")
+                else:
+                    new_number = f"{stored.document_number_full.rpartition('/')[0]}/{signer.code}"
+                    taken = AdmAdministrativeDocument.objects.filter(document_number_full=new_number).exclude(pk=stored.pk).first()
+                    if taken:
+                        self.add_error("signer_role", forms.ValidationError(
+                            "Số hiệu %(number)s đã được dùng cho văn bản “%(title)s”. "
+                            "Giữ nguyên người ký hiện tại, hoặc kiểm tra lại văn bản kia trước khi đổi.",
+                            code="number_conflict", params={"number": new_number, "title": taken.title}))
         doc_type = cleaned.get("doc_type")
         title = cleaned.get("title")
         reference_number = cleaned.get("reference_number")

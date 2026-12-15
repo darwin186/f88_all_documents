@@ -1,0 +1,4 @@
+<form method="get" class="ui-panel ui-stack">
+  <div class="ui-grid">{% include 'app_soft_review/fields.html' with form=filter_form %}</div>
+  <div class="ui-toolbar"><span class="ui-muted">Số liệu và file xuất theo toàn bộ bộ lọc.</span><div class="ui-btn-group"><a class="ui-btn ui-btn-secondary" href="{{ request.path }}?date_from=&date_to=">Bỏ lọc</a><button class="ui-btn ui-btn-primary" type="submit">Áp dụng bộ lọc</button></div></div>
+</form>

@@ -1,6 +1,6 @@
 # Select (droplist có tìm kiếm)
 
-Trạng thái: 🟡 **Đã áp dụng cho**: modal "Tạo giấy hành chính", modal "Tạo văn bản hành chính" và form "Cập nhật văn bản hành chính" (`app_admindocuments`). Các màn hình khác vẫn dùng bản cũ (xem "Legacy map").
+Trạng thái: 🟡 **Đã áp dụng cho**: modal "Tạo giấy hành chính", modal "Tạo văn bản hành chính" và form "Cập nhật văn bản hành chính" (`app_admindocuments`). Master Data (`app_documents`): "Bước gửi" ở Template email, lọc trạng thái và "Bộ quản lý phụ trách" ở Danh mục PGD, "Người sở hữu" token GDĐB. Các màn hình khác vẫn dùng bản cũ (xem "Legacy map").
 
 Mẫu giao diện: droplist trong form "Chỉnh sửa giấy hành chính" — nút bo tròn, menu nổi có "Bỏ chọn" (xanh, góc phải), ô tìm kiếm, danh sách cuộn, mục đang chọn tô xanh nhạt kèm ✓.
 

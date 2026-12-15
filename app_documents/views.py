@@ -44,6 +44,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from io import BytesIO
+from app_document_campaigns.services.microsoft_graph_email import send_message as send_graph_message
 
 logger = logging.getLogger(__name__)
 
@@ -2412,36 +2413,56 @@ class CustomPasswordResetView(PasswordResetView):
     html_email_template_name = 'registration/password_reset_email.html'
     
     def form_valid(self, form):
-        gapo_url = getattr(settings, 'GAPO_API_URL', '')
-        gapo_api_key = getattr(settings, 'GAPO_BOT_API_KEY', '')
-        gapo_bot_id = getattr(settings, 'GAPO_BOT_ID', '')
-        if not (gapo_url and gapo_api_key and gapo_bot_id):
-            messages.error(self.request, "Chưa cấu hình GAPO bot. Liên hệ quản trị.")
-            return self.form_invalid(form)
         user = form.get_user()
         if not user:
             messages.error(self.request, "Không tìm thấy tài khoản phù hợp.")
             return self.form_invalid(form)
-        try:
-            self._send_gapo_reset(user, gapo_url, gapo_api_key, gapo_bot_id)
-            messages.success(self.request, "Thông tin đã được gửi qua địa chỉ GAPO của bạn.")
-            return HttpResponseRedirect(self.get_success_url())
-        except ValueError as ve:
-            messages.error(self.request, str(ve))
-        except Exception as exc:
-            logger.error("Gửi reset password qua GAPO thất bại", exc_info=exc)
-            messages.error(self.request, "Gửi qua GAPO thất bại. Vui lòng thử lại sau.")
-        return self.form_invalid(form)
 
-    def _send_gapo_reset(self, user, gapo_url, gapo_api_key, gapo_bot_id):
+        # Gửi cả email và GAPO: chỉ cần một kênh thành công.
+        sent = []
+        for channel, send in (("email", self._send_email_reset), ("GAPO", self._send_gapo_reset)):
+            try:
+                send(user)
+                sent.append(channel)
+            except Exception as exc:
+                logger.warning("PASSWORD_RESET_SEND_FAILED channel=%s user_id=%s error=%s", channel, user.pk, exc)
+
+        if not sent:
+            messages.error(self.request, "Không gửi được liên kết đặt lại mật khẩu. Vui lòng liên hệ quản trị.")
+            return self.form_invalid(form)
+        messages.success(self.request, f"Liên kết đặt lại mật khẩu đã được gửi qua {' và '.join(sent)}.")
+        return HttpResponseRedirect(self.get_success_url())
+
+    def _reset_url(self, user):
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = self.token_generator.make_token(user)
+        reset_path = reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token})
+        return self.request.build_absolute_uri(reset_path)
+
+    def _send_email_reset(self, user):
+        html = render_to_string(self.html_email_template_name, {
+            "user": user,
+            "reset_url": self._reset_url(user),
+            "valid_hours": settings.PASSWORD_RESET_TIMEOUT // 3600,
+        })
+        subject = "".join(render_to_string(self.subject_template_name).splitlines())
+        # Không lưu vào Sent Items: thư chứa liên kết đổi được mật khẩu.
+        send_graph_message(
+            {"to": [user.email], "subject": subject, "body": {"content_type": "html", "content": html}},
+            save_to_sent=False,
+        )
+
+    def _send_gapo_reset(self, user):
+        gapo_url = getattr(settings, 'GAPO_API_URL', '')
+        gapo_api_key = getattr(settings, 'GAPO_BOT_API_KEY', '')
+        gapo_bot_id = getattr(settings, 'GAPO_BOT_ID', '')
+        if not (gapo_url and gapo_api_key and gapo_bot_id):
+            raise ValueError("Chưa cấu hình GAPO bot.")
         profile = getattr(user, "userprofile", None)
         gapo_user_id = getattr(profile, "gapo_user_id", None)
         if not gapo_user_id:
             raise ValueError(f"User {user.username} chưa có GAPO ID. Liên hệ admin để cập nhật.")
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = self.token_generator.make_token(user)
-        reset_path = reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token})
-        reset_url = self.request.build_absolute_uri(reset_path)
+        reset_url = self._reset_url(user)
         payload = {
             "bot_id": gapo_bot_id,
             "receiver_id": int(gapo_user_id),
@@ -2455,10 +2476,8 @@ class CustomPasswordResetView(PasswordResetView):
             "x-gapo-api-key": gapo_api_key,
             "Content-Type": "application/json",
         }
-        print(payload)
         response = requests.post(gapo_url, json=payload, headers=headers, timeout=10)
         if response.status_code >= 400:
-            print(response.text)
             raise ValueError(f"GAPO trả về lỗi {response.status_code}: {response.text}")
         
 def _get_nested_gapo_value(payload, *paths):

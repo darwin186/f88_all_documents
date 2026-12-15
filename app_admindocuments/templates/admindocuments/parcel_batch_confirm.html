@@ -49,7 +49,7 @@
       <div class="flex items-start justify-between gap-4">
         <div>
           <h1 class="confirm-title mt-2 text-[24px] font-bold text-slate-900 sm:text-[28px]">Xác nhận nhận bưu kiện</h1>
-          <p class="mt-2 text-[13px] text-slate-500">{{ batch.recipient_name|default:"Người nhận" }} có {{ batch.parcel_count }} kiện chờ xác nhận.</p>
+          <p class="mt-2 text-[13px] text-slate-500">{{ batch.recipient_name|default:"Người nhận" }} có {{ pending_count }} kiện chờ xác nhận{% if pending_count != batch.parcel_count %} (tổng {{ batch.parcel_count }} kiện){% endif %}.</p>
         </div>
         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 shadow-inner shadow-emerald-100">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -101,7 +101,16 @@
                   <div class="confirm-safe-text text-[14px] font-bold text-slate-900">{{ parcel.tracking_code|default:"Chưa có mã đơn hàng" }}</div>
                   <div class="mt-1 text-[12px] font-medium text-slate-500">{{ parcel.sender_unit|default:"Chưa có đơn vị gửi" }}</div>
                 </div>
-                <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-[10px] font-semibold text-blue-700">{{ parcel.status.name }}</span>
+                <div class="flex shrink-0 items-center gap-2">
+                  {% if parcel.is_done %}
+                  <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-semibold text-emerald-700">Đã nhận</span>
+                  {% else %}
+                  <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-[10px] font-semibold text-blue-700">{{ parcel.status.name }}</span>
+                  {% if batch.status != 'confirmed' %}
+                  <input type="checkbox" name="parcel_ids" value="{{ parcel.id }}" form="batch-confirm-form" checked data-parcel-check aria-label="Chọn kiện này" class="h-5 w-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                  {% endif %}
+                  {% endif %}
+                </div>
               </div>
               <div class="mt-3 text-[11px] text-slate-500">{{ parcel.get_parcel_type_display }} · {{ parcel.received_at|date:"d/m/Y H:i" }}</div>
               {% if parcel.content %}
@@ -130,14 +139,23 @@
             Đã xác nhận lúc {{ batch.confirmed_at|date:"d/m/Y H:i" }}.
           </div>
           {% else %}
-          <form method="post" data-proxy-toggle class="space-y-4 rounded-[24px] border border-white/80 bg-white/80 p-4 shadow-[0_14px_30px_rgba(15,23,42,0.05)]">
+          <form method="post" id="batch-confirm-form" data-proxy-toggle class="space-y-4 rounded-[24px] border border-white/80 bg-white/80 p-4 shadow-[0_14px_30px_rgba(15,23,42,0.05)]">
             {% csrf_token %}
             <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-700">
               Chỉ bấm xác nhận khi bạn chắc chắn đã nhận được các bưu kiện trực tiếp từ lễ tân.
             </div>
+            {% if pending_count > 1 %}
+            <label class="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-[12px] font-semibold text-slate-700">
+              <span>Đã chọn <span data-selected-count>{{ pending_count }}</span>/{{ pending_count }} kiện</span>
+              <span class="flex items-center gap-2 font-medium text-slate-500">
+                <input type="checkbox" data-check-all checked class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                Chọn tất cả
+              </span>
+            </label>
+            {% endif %}
             <label class="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-[12px] text-slate-700">
               <input type="checkbox" name="confirmed" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-              <span>Tôi xác nhận đã nhận các bưu kiện này.</span>
+              <span>Tôi xác nhận đã nhận các bưu kiện đã chọn.</span>
             </label>
 
             <div class="grid gap-2 sm:grid-cols-2">
@@ -193,6 +211,22 @@
     }
 
     document.querySelectorAll('form[data-proxy-toggle]').forEach(bindProxyToggle);
+
+    const checks = Array.from(document.querySelectorAll('[data-parcel-check]'));
+    const checkAll = document.querySelector('[data-check-all]');
+    const counter = document.querySelector('[data-selected-count]');
+    const syncSelection = () => {
+      const n = checks.filter((c) => c.checked).length;
+      if (counter) counter.textContent = n;
+      if (checkAll) checkAll.checked = n === checks.length;
+    };
+    checks.forEach((c) => c.addEventListener('change', syncSelection));
+    if (checkAll) {
+      checkAll.addEventListener('change', () => {
+        checks.forEach((c) => { c.checked = checkAll.checked; });
+        syncSelection();
+      });
+    }
   })();
 </script>
 </html>

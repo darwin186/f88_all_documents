@@ -23,7 +23,7 @@
     <thead class="bg-gray-100 text-gray-700 uppercase text-[11px] font-semibold">
       <tr>
         <th class="px-4 py-3 text-left">STT</th>
-        <th class="px-4 py-3 text-left">Ngày nhập dữ liệu</th>
+        <th class="px-4 py-3 text-left">Ngày nhận CV đến</th>
         <th class="px-4 py-3 text-left">Người phụ trách</th>
         <th class="px-4 py-3 text-left">Loại</th>
         <th class="px-4 py-3 text-left">Số hiệu</th>
@@ -263,6 +263,10 @@
         <div class="col-span-2">
           <div class="text-[11px] text-gray-500">Tóm tắt</div>
           <div>{{ selected_dispatch.summary }}</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-gray-500">Ngày nhận CV đến</div>
+          <div class="font-semibold">{{ selected_dispatch.received_date|date:"d/m/Y"|default:"-" }}</div>
         </div>
         <div>
           <div class="text-[11px] text-gray-500">Người ký</div>

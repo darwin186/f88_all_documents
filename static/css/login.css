@@ -1,0 +1,63 @@
+/* Trang đăng nhập (templates/registration/login.html). Sửa file này nhớ tăng ?v= ở template. */
+*, *::before, *::after { box-sizing: border-box; }
+body.login { margin: 0; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1A2B21; background: #fff; }
+.login a { color: #00843F; text-decoration: none; }
+.login a:hover { color: #006B35; text-decoration: underline; }
+.login-layout {
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 24px; padding: 32px 16px; background: linear-gradient(135deg, #FFFFFF 0%, #F1FAF5 45%, #C3E9D1 100%) fixed;
+}
+.login-header { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.login-header img { display: block; width: 96px; height: auto; }
+.login-header p { margin: 0; font-size: 15px; font-weight: 600; color: #2F4A3A; }
+.login-card { width: 100%; max-width: 420px; padding: 32px; background: #fff; border: 1px solid #E1E9E4; border-radius: 12px; }
+.login-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; color: #5E7468; text-align: center; }
+
+/* Form */
+.login-form { display: flex; flex-direction: column; gap: 24px; }
+.login-form h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; color: #12301F; }
+.login-sub { margin: 0; font-size: 15px; color: #5E7468; }
+.login-alert { padding: 12px 16px; border-radius: 10px; font-size: 14px; line-height: 1.5; border: 1px solid #BFE3CD; background: #F1FAF4; color: #14532D; }
+.login-alert.is-error { border-color: #F5C2C0; background: #FEF3F2; color: #B42318; }
+.login-alert.is-warning { border-color: #F5D9A8; background: #FFF8EB; color: #92540A; }
+.login-fields { display: flex; flex-direction: column; gap: 18px; }
+.login-field { display: flex; flex-direction: column; gap: 8px; }
+.login-field > label { font-size: 13px; font-weight: 600; color: #2F4A3A; }
+.login-control { position: relative; }
+.login-control > svg { position: absolute; left: 16px; top: 15px; pointer-events: none; }
+.login-control input {
+  width: 100%; height: 48px; padding: 0 16px 0 46px; border-radius: 10px; border: 1px solid #D6E3DB;
+  background: #F7FBF8; color: #12301F; font: inherit; font-size: 15px; transition: border-color .15s, box-shadow .15s;
+}
+.login-control input[autocomplete$="password"] { padding-right: 52px; }
+.login-control input::placeholder { color: #94A79B; }
+.login-control input:focus { outline: none; border-color: #00A651; box-shadow: 0 0 0 4px rgba(0,166,81,.12); }
+.login-eye {
+  position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; border-radius: 10px;
+  background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.login-eye .icon-hide, .login-eye[aria-pressed="true"] .icon-show { display: none; }
+.login-eye[aria-pressed="true"] .icon-hide { display: block; }
+.login-options { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; font-size: 14px; }
+.login-options a { font-weight: 600; }
+.login-submit {
+  height: 50px; border: 0; border-radius: 10px; background: #00A651; color: #fff; font: inherit;
+  font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  gap: 10px; transition: background .15s;
+}
+.login-submit:hover { background: #00924A; }
+.login-submit:disabled { cursor: progress; opacity: .8; }
+.login-submit:focus-visible, .login-eye:focus-visible { outline: 2px solid #00A651; outline-offset: 3px; }
+
+/* Trang kết quả (đã gửi / thành công / đã đăng xuất) */
+.login-actions { display: flex; flex-direction: column; gap: 12px; }
+.login a.login-submit { color: #fff; text-decoration: none; }
+.login a.login-secondary {
+  height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 10px;
+  border: 1px solid #D6E3DB; color: #2F4A3A; font-weight: 600; text-decoration: none;
+}
+.login a.login-secondary:hover { border-color: #00A651; color: #00843F; }
+.login-back { align-self: center; font-size: 14px; font-weight: 600; }
+.login a:focus-visible { outline: 2px solid #00A651; outline-offset: 3px; }
+
+@media (max-width: 480px) { .login-card { padding: 24px 20px; } }

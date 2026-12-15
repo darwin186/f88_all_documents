@@ -46,6 +46,7 @@ path("storage/jobs/<int:job_id>/", storage_views.media_archive_job_status, name=
 path('admin/', admin.site.urls),
 path("", include("app_documents.urls")),
 path("error-campaigns/", include("app_document_campaigns.urls")),
+path("kiem-ban-mem/", include("app_soft_review.urls")),
 path("admindocuments/", include("app_admindocuments.urls")),
 path("lich-lam-viec/", include("app_workshift.urls")),
 path("integrations/gapo/", include("gapo_relay.urls")),

@@ -469,6 +469,7 @@ def campaign_response_monitor(request, campaign_id):
         link = links.get(row["shop_id"])
         row["can_extend"] = bool(campaign.status == Campaign.Status.ACTIVE and link and not link.revoked_at and not is_submitted and row["shop_id"] not in reviewed_shops)
         row["can_email"] = bool(campaign.status == Campaign.Status.ACTIVE and link and link.is_editable and not is_submitted)
+        row["can_remind"] = bool(row["can_email"] and row["shop__shop_email"])
         expired = shop_deadline_passed(campaign, row["shop_id"], deadlines)
         status = "submitted" if is_submitted else "expired" if expired else "in_progress" if row["answered_errors"] else "not_started"
         labels = {"submitted": "Đã gửi", "expired": "Hết hạn phản hồi", "in_progress": "Đang phản hồi", "not_started": "Chưa phản hồi"}

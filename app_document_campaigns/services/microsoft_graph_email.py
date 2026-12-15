@@ -160,7 +160,7 @@ def _graph_message(payload):
     return message
 
 
-def send_message(payload, *, token=None):
+def send_message(payload, *, token=None, save_to_sent=True):
     _, _, _, configured_mailbox, configured_sender = _configuration()
     requested_sender = parseaddr((payload.get("from") or {}).get("address", ""))[1]
     if requested_sender and requested_sender.casefold() != configured_sender.casefold():
@@ -179,7 +179,7 @@ def send_message(payload, *, token=None):
     try:
         response = requests.post(
             endpoint,
-            json={"message": _graph_message(payload), "saveToSentItems": True},
+            json={"message": _graph_message(payload), "saveToSentItems": save_to_sent},
             headers={
                 "Authorization": f"Bearer {access_token}",
                 "Accept": "application/json",

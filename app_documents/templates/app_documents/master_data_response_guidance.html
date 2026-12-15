@@ -1,38 +1,121 @@
 {% extends "app_documents/base_app_documents_v2.html" %}
+{% load static %}
 {% block title %}Master Data · Hướng dẫn PGD{% endblock %}
 {% block top_nav %}{% include "app_documents/components/top_nav_v2.html" with master_data_nav=True %}{% endblock %}
 {% block main_extra_class %}pt-20{% endblock %}
-{% block extra_head %}<style>.response-catalog{max-width:1400px;margin:auto;font:13px/1.6 "Segoe UI",Arial}.response-catalog h1{font-size:26px;font-weight:750}.response-catalog h2{font-size:17px;font-weight:650}.response-catalog p{color:#728078;margin:10px 0}.catalog-layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;margin-top:24px}.catalog-panel{background:white;border:1px solid #dce6df;border-radius:14px;padding:20px}.response-catalog table{width:100%;border-collapse:collapse}.response-catalog td,.response-catalog th{padding:12px;text-align:left;vertical-align:top;border-bottom:1px solid #edf1ee}.response-catalog th{color:#728078;font-size:11px}.response-catalog a{color:#00854a}.response-catalog label{display:block;margin-top:14px}.response-catalog input:not([type=checkbox]),.response-catalog textarea{box-sizing:border-box;width:100%;border:1px solid #d2dfd7;border-radius:8px;padding:9px;font:inherit}.response-catalog button{border-radius:8px;background:#00854a;color:white;padding:9px 16px;margin-top:18px}.response-catalog .errorlist{color:#b3261e}.response-catalog code{color:#8a968f;font-size:11px}.guidance-preview{max-width:620px;white-space:pre-line;color:#5f6d65}.catalog-note{font-size:12px;color:#718078}@media(max-width:900px){.catalog-layout{grid-template-columns:1fr}}</style>{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/master_response_options.css' %}?v=20261215-2">{% endblock %}
 {% block content %}
-<div class="response-catalog">
-  <h1>Danh mục hướng dẫn PGD</h1>
-  <p>Tạo mẫu cảnh báo dùng chung để chọn trong cấu hình chiến dịch. Ngừng sử dụng không làm thay đổi các kỳ đã áp dụng.</p>
-  <div class="catalog-layout">
-    <section class="catalog-panel">
-      <table>
-        <thead><tr><th>Tên mẫu</th><th>Nội dung hiển thị</th><th>Trạng thái</th><th>Số kỳ áp dụng</th><th></th></tr></thead>
-        <tbody>
-          {% for item in guidance_templates %}
-          <tr>
-            <td><strong>{{ item.name }}</strong><br><code>{{ item.code }}</code></td>
-            <td><div class="guidance-preview">{{ item.guidance_text }}</div></td>
-            <td>{% if item.is_active %}Đang dùng{% else %}Ngừng dùng{% endif %}</td>
-            <td>{{ item.uses }}</td>
-            <td><a href="?edit={{ item.pk }}">Sửa</a></td>
-          </tr>
-          {% empty %}<tr><td colspan="5">Chưa có mẫu hướng dẫn.</td></tr>{% endfor %}
-        </tbody>
-      </table>
+<div class="mro">
+  <header class="mro-head">
+    <div>
+      <h1>Danh mục hướng dẫn PGD</h1>
+      <p>Mẫu cảnh báo dùng chung để chọn trong cấu hình chiến dịch. Ngừng sử dụng không làm thay đổi các kỳ đã áp dụng.</p>
+    </div>
+    {% if editing %}<a class="ui-btn ui-btn-primary" href="{% url 'master_data_response_guidance' %}"><span aria-hidden="true">＋</span> Thêm mẫu hướng dẫn</a>{% endif %}
+  </header>
+
+  <div class="mro-layout">
+    <section class="mro-panel mro-list" aria-label="Danh sách mẫu hướng dẫn">
+      <div class="mro-tools">
+        <label class="mro-search">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg>
+          <input type="search" placeholder="Tìm theo tên, mã, nội dung…" data-mro-search aria-label="Tìm mẫu hướng dẫn">
+        </label>
+        <div class="mro-filter" role="group" aria-label="Lọc trạng thái">
+          <button type="button" class="is-on" data-mro-filter="all">Tất cả <b data-mro-count="all"></b></button>
+          <button type="button" data-mro-filter="on">Đang dùng <b data-mro-count="on"></b></button>
+          <button type="button" data-mro-filter="off">Ngừng dùng <b data-mro-count="off"></b></button>
+        </div>
+      </div>
+
+      <ol class="mro-items">
+        {% for guide in guidance_templates|dictsort:"sort_order" %}
+        <li data-mro-item data-state="{% if guide.is_active %}on{% else %}off{% endif %}" data-text="{{ guide.name|lower }} {{ guide.code|lower }} {{ guide.guidance_text|lower }}">
+          <a href="?edit={{ guide.pk }}" class="mro-item{% if editing and editing.pk == guide.pk %} is-current{% endif %}{% if not guide.is_active %} is-off{% endif %}"{% if editing and editing.pk == guide.pk %} aria-current="true"{% endif %}>
+            <span class="mro-order" title="Thứ tự hiển thị">{{ guide.sort_order }}</span>
+            <span class="mro-main">
+              <strong>{{ guide.name }}</strong>
+              <span class="mro-quote">{{ guide.guidance_text }}</span>
+              <span class="mro-meta"><code>{{ guide.code }}</code></span>
+            </span>
+            <span class="mro-uses" title="Số kỳ chiến dịch đã áp dụng"><b>{{ guide.uses }}</b> kỳ</span>
+            <span class="mro-pill{% if not guide.is_active %} is-off{% endif %}">{% if guide.is_active %}Đang dùng{% else %}Ngừng dùng{% endif %}</span>
+            <svg class="mro-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>
+          </a>
+        </li>
+        {% empty %}
+        <li class="mro-empty">Chưa có mẫu hướng dẫn nào. Thêm mẫu đầu tiên ở khung bên phải.</li>
+        {% endfor %}
+      </ol>
+      <p class="mro-empty" data-mro-none hidden>Không có mẫu khớp bộ lọc.</p>
     </section>
-    <form method="post" class="catalog-panel">
+
+    <form method="post" class="mro-panel mro-editor" data-mro-form>
       {% csrf_token %}
-      <h2>{% if editing %}Chỉnh sửa mẫu{% else %}Thêm mẫu hướng dẫn{% endif %}</h2>
-      {% if editing %}<input type="hidden" name="guidance_id" value="{{ editing.pk }}"><code>{{ editing.code }}</code>{% endif %}
-      {{ form.as_p }}
-      <p class="catalog-note">Khi sửa nội dung, thay đổi chỉ được dùng cho những lần chọn/lưu chiến dịch tiếp theo.</p>
-      <button>Lưu mẫu hướng dẫn</button>
-      {% if editing %} <a href="{% url 'master_data_response_guidance' %}">Thêm mới</a>{% endif %}
+      {% if editing %}<input type="hidden" name="guidance_id" value="{{ editing.pk }}">{% endif %}
+      <div class="mro-editor-head">
+        <span class="mro-editor-icon" aria-hidden="true">{% if editing %}<svg viewBox="0 0 20 20"><path d="M12.5 4.5l3 3L7 16H4v-3z"/><path d="M11 6l3 3"/></svg>{% else %}<svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>{% endif %}</span>
+        <div>
+          <h2>{% if editing %}Chỉnh sửa mẫu hướng dẫn{% else %}Thêm mẫu hướng dẫn{% endif %}</h2>
+          {% if editing %}<p><code>{{ editing.code }}</code></p>{% else %}<p>Mã được tạo tự động khi lưu.</p>{% endif %}
+        </div>
+        <span class="mro-dirty" data-mro-dirty hidden>Chưa lưu</span>
+      </div>
+
+      {% if form.non_field_errors %}<div class="mro-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+      <div class="mro-field{% if form.name.errors %} has-error{% endif %}">
+        <label for="{{ form.name.id_for_label }}">{{ form.name.label }} <span class="mro-req">*</span></label>
+        {{ form.name }}
+        {% for e in form.name.errors %}<small class="mro-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="mro-field{% if form.guidance_text.errors %} has-error{% endif %}">
+        <div class="mro-label-row"><label for="{{ form.guidance_text.id_for_label }}">{{ form.guidance_text.label }} <span class="mro-req">*</span></label><small data-mro-chars></small></div>
+        {{ form.guidance_text }}
+        {% for e in form.guidance_text.errors %}<small class="mro-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="mro-preview" aria-live="polite">
+        <span class="mro-preview-tag">PGD sẽ thấy</span>
+        <div class="mro-preview-box">
+          <span class="mro-preview-label">Ghi chú</span>
+          <div class="mro-preview-input"></div>
+          <p class="mro-preview-warn"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 18 17H2z"/><path d="M10 8v4M10 14.5v.01"/></svg><span data-mro-preview data-empty="Nội dung cảnh báo sẽ hiện ở đây.">{{ form.guidance_text.value|default:"" }}</span></p>
+        </div>
+      </div>
+
+      <div class="mro-grid">
+        <div class="mro-field{% if form.sort_order.errors %} has-error{% endif %}">
+          <label for="{{ form.sort_order.id_for_label }}">{{ form.sort_order.label }}</label>
+          <div class="mro-stepper">
+            <button type="button" data-mro-step="-1" aria-label="Giảm thứ tự">−</button>
+            {{ form.sort_order }}
+            <button type="button" data-mro-step="1" aria-label="Tăng thứ tự">+</button>
+          </div>
+          {% for e in form.sort_order.errors %}<small class="mro-err">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="mro-field">
+          <span class="mro-label">Trạng thái</span>
+          <label class="mro-switch" for="{{ form.is_active.id_for_label }}">
+            {{ form.is_active }}<span class="mro-switch-ui" aria-hidden="true"></span>
+            <span data-mro-active-text>{{ form.is_active.label }}</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="mro-note">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6.5v.01"/></svg>
+        <p>Khi sửa nội dung, thay đổi chỉ được dùng cho những lần chọn/lưu chiến dịch tiếp theo. Các kỳ đã chọn giữ nguyên bản snapshot.</p>
+      </div>
+
+      <div class="mro-actions">
+        <button type="submit" class="ui-btn ui-btn-primary" data-mro-submit>Lưu mẫu hướng dẫn</button>
+        {% if editing %}<a class="ui-btn ui-btn-ghost" href="{% url 'master_data_response_guidance' %}">Hủy</a>{% endif %}
+        <kbd class="mro-kbd">Ctrl S</kbd>
+      </div>
     </form>
   </div>
 </div>
+<script src="{% static 'js/master_response_options.js' %}?v=20261215-2"></script>
 {% endblock %}

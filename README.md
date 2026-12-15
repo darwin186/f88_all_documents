@@ -1,6 +1,12 @@
 # documents
 # The system of management document
 
+## Kiểm chứng từ bản mềm (app_soft_review)
+
+Module Phase 1 tại `/kiem-ban-mem/`: nhập Excel, chọn mẫu, đợt kiểm, phân công hai luồng, duyệt/hậu kiểm và Book lỗi tuần. UI kế thừa layout v2 và UI-kit chung. Xem [phân tích BRD, mô hình, hướng dẫn khởi tạo và thông tin còn cần](docs/soft-review-design.md).
+
+Cần chạy migration, seed nội dung kiểm và bổ sung danh mục lỗi chuẩn trước khi tạo đợt chính thức. Không tự bật lịch hoặc phát hành email/Book lỗi cho PGD.
+
 ## App Documents (app_documents) - Tổng quan A-Z
 
 ### 1) Mục tiêu hệ thống

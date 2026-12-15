@@ -1,0 +1,75 @@
+/* Trang chủ: chỉ phần riêng của lưới phân hệ. Panel, heading, navbar lấy từ ui-kit/ui-workspace (token theo DESIGN.md). */
+*, *::before, *::after { box-sizing: border-box; }
+body.home {
+  margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+  /* Cùng nền xanh với login/logout (static/css/login.css .login-layout). */
+  background: linear-gradient(135deg, #FFFFFF 0%, #F1FAF5 45%, #C3E9D1 100%) fixed; color: var(--ui-text);
+  font-family: Inter, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+}
+.home-main { flex: 1; padding-left: 32px; padding-right: 32px; padding-bottom: 32px; }
+.home-workspace { max-width: 1080px; gap: 24px; }
+.home-section { gap: 8px; }
+.home-section h2 { margin: 0; color: var(--ui-text-muted); font-size: var(--ui-fs-md); font-weight: 600; }
+.home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.home-card {
+  display: flex; align-items: center; gap: 12px; color: var(--ui-text); text-decoration: none;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, .05);
+  transition: border-color .15s, box-shadow .2s, transform .25s cubic-bezier(.2, .8, .2, 1);
+}
+.home-card:hover {
+  border-color: var(--ui-primary); transform: translateY(-3px);
+  box-shadow: 0 8px 20px -8px rgba(0, 132, 74, .35);
+  animation: home-card-wiggle .55s ease-out;
+}
+.home-card:hover .card-icon { animation: home-icon-bob .55s ease-out; }
+
+/* Nền đồng màu: thanh điều hướng cùng màu nền trang, không tách khối trắng. */
+body.home .ui-module-nav { background: rgba(255, 255, 255, .55); border-bottom-color: rgba(195, 233, 209, .6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* Sau đăng nhập (liquid-transition thêm html.lt-stagger): card trồi lên từ lớp nước xanh,
+   nảy lố một chút rồi rung nhẹ trước khi đứng yên. Delay đặt theo vị trí (data-liquid-pop). */
+html.lt-stagger .home-workspace > .home-section { animation: none; }
+html.lt-stagger .home-section h2 { animation: lt-rise .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: inherit; }
+html.lt-stagger .home-card { animation: home-card-pop .95s cubic-bezier(.3, .7, .3, 1) both; }
+
+@keyframes home-card-pop {
+  0%   { opacity: 0; transform: translateY(36px) scale(.92); }
+  45%  { opacity: 1; transform: translateY(-7px) scale(1.015) rotate(-.6deg); }
+  62%  { transform: translateY(2px) scale(.995) rotate(.5deg); }
+  78%  { transform: translateY(-2px) rotate(-.25deg); }
+  90%  { transform: translateY(.5px) rotate(.1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes home-card-wiggle {
+  0%   { transform: translateY(0); }
+  30%  { transform: translateY(-4px) rotate(-.8deg); }
+  50%  { transform: translateY(-2px) rotate(.6deg); }
+  70%  { transform: translateY(-3.5px) rotate(-.3deg); }
+  100% { transform: translateY(-3px) rotate(0); }
+}
+@keyframes home-icon-bob {
+  0%, 100% { transform: none; }
+  35% { transform: scale(1.12) rotate(-6deg); }
+  65% { transform: scale(.98) rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-card, .home-card:hover, .home-card:hover .card-icon, html.lt-stagger .home-card { animation: none; transition: border-color .15s; transform: none; }
+}
+.home-card .card-icon {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+  border-radius: var(--ui-radius-button); background: var(--ui-surface-subtle); color: var(--ui-primary);
+}
+.home-card .card-icon svg { width: 18px; height: 18px; }
+.home-card-copy { min-width: 0; display: grid; gap: 2px; }
+.home-card-copy strong { font-size: var(--ui-fs-lg); font-weight: 600; }
+.home-card-copy small { color: var(--ui-text-muted); font-size: var(--ui-fs-xs); }
+.home-foot {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 16px;
+  color: var(--ui-text-muted); font-size: var(--ui-fs-sm);
+}
+.home-foot a { color: var(--ui-primary); }
+@media (max-width: 900px) { .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  main.home-main { padding-top: 88px; padding-left: 16px; padding-right: 16px; }
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+}

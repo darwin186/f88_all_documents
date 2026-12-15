@@ -37,6 +37,7 @@ urlpatterns = [
     path("campaigns/<int:campaign_id>/shop-links/<int:shop_id>/issue/", views.issue_campaign_shop_link, name="issue_campaign_shop_link"),
     path("campaigns/<int:campaign_id>/shop-links/<int:shop_id>/email/", shop_actions.email_shop_link, name="email_shop_link"),
     path("campaigns/<int:campaign_id>/email-status/<int:delivery_id>/", shop_actions.shop_email_status, name="shop_email_status"),
+    path("campaigns/<int:campaign_id>/email/reminder-preflight/", bulk_email_views.reminder_preflight, name="reminder_preflight"),
     path("campaigns/<int:campaign_id>/email/settings/", shop_actions.save_campaign_email_config, name="campaign_email_settings"),
     path("campaigns/<int:campaign_id>/email/preflight/", shop_actions.campaign_email_preflight, name="campaign_email_preflight"),
     path("campaigns/<int:campaign_id>/email/preview/", shop_actions.campaign_email_preview, name="campaign_email_preview"),

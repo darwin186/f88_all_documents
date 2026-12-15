@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.db import transaction
 
 UI_SCREENS = [
+    {'key': 'soft_review', 'name': 'Kiểm bản mềm', 'path': '/kiem-ban-mem/', 'group': 'documents'},
     {'key': 'receiving_v2', 'name': 'Nhận chứng từ v2', 'path': '/nhan-chung-tu-v2', 'group': 'documents'},
     {'key': 'receiving_import_v2', 'name': 'Import nhận chứng từ', 'path': '/nhan-chung-tu-v2/import', 'group': 'documents'},
     {'key': 'checking_v2', 'name': 'Duyệt chứng từ v2', 'path': '/duyet-chung-tu-v2', 'group': 'documents'},
@@ -36,6 +37,8 @@ ROLE_CODES = [
 
 def _default_can_view(screen_key, role_code):
     if role_code in ('admin', 'super_admin'):
+        return True
+    if screen_key == 'soft_review' and role_code in ('checker', 'risk'):
         return True
     return screen_key == 'gddb_registration' and role_code == 'checker'
 

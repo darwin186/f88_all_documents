@@ -586,6 +586,21 @@ class ShopAccessLink(models.Model):
         return not self.revoked_at and now < self.response_deadline and now < self.expires_at
 
 
+class ShopAccessLinkToken(models.Model):
+    """Token bổ sung cho cùng một link PGD (email nhắc lại).
+
+    Token gốc chỉ lưu digest nên không thể gửi lại nguyên văn; mỗi email nhắc
+    cấp một token mới nhưng token cũ vẫn dùng được cho đến khi link bị đổi.
+    """
+
+    link = models.ForeignKey(ShopAccessLink, related_name="extra_tokens", on_delete=models.CASCADE)
+    token_digest = models.CharField(max_length=64, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "dec_shop_access_link_token"
+
+
 class ShopEmailDelivery(models.Model):
     class Status(models.TextChoices):
         QUEUED = "queued", "Chờ gửi"
@@ -629,8 +644,26 @@ DEFAULT_SHOP_EMAIL_BODY = (
 )
 
 
+DEFAULT_SHOP_REMINDER_SUBJECT = (
+    "[NHẮC LẠI] BÁO CÁO LỖI chứng từ bản cứng_Tháng {{report_month}}_ {{shop_name}}"
+)
+DEFAULT_SHOP_REMINDER_BODY = (
+    "<p>Kính gửi Anh/Chị PGD <strong>{{shop_name}}</strong>,</p>"
+    "<p>PVH xin nhắc lại báo cáo lỗi chứng từ bản cứng tháng {{report_month}}. "
+    "Hiện PGD vẫn chưa hoàn tất phản hồi.</p>"
+    "<p>1. Số lượng lỗi cần phản hồi của PGD: <strong>{{error_count}}</strong><br>"
+    "2. Link danh sách lỗi chi tiết: <a href=\"{{response_url}}\">{{response_url}}</a><br>"
+    "3. Thời hạn phản hồi: đến hết 17h ngày {{response_end_date}}</p>"
+    "<p>Trường hợp PGD không thực hiện phản hồi, hệ thống sẽ tự động ghi nhận lỗi và "
+    "không thực hiện điều chỉnh (nếu có).</p>"
+    "<p>Trân trọng,</p>"
+)
+
+
 class CampaignEmailConfig(models.Model):
     campaign = models.OneToOneField(Campaign, related_name="email_config", on_delete=models.CASCADE)
+    reminder_subject_template = models.CharField(max_length=500, default=DEFAULT_SHOP_REMINDER_SUBJECT)
+    reminder_body_template = models.TextField(default=DEFAULT_SHOP_REMINDER_BODY)
     subject_template = models.CharField(
         max_length=500,
         default=DEFAULT_SHOP_EMAIL_SUBJECT,
@@ -757,6 +790,7 @@ class CampaignEmailBatch(models.Model):
         AREA_MONITORING = "area_monitoring", "QLKV theo dõi"
         AREA_CONFIRMATION = "area_confirmation", "QLKV xác nhận"
         SHOP_SUBMISSION_RECEIPT = "shop_submission_receipt", "Xác nhận PGD đã gửi"
+        PGD_REMINDER = "pgd_reminder", "Nhắc PGD phản hồi"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Chờ gửi"

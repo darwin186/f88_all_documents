@@ -1,0 +1,5 @@
+{% extends 'app_soft_review/base.html' %}
+{% block workspace %}
+<div class="ui-heading"><div><h1>Đợt kiểm & phân công</h1><p>Danh sách đợt trong phạm vi được giao.</p></div>{% if can_manage %}<a class="ui-btn ui-btn-primary" href="{% url 'soft_review:batch_create' %}">Tạo đợt kiểm</a>{% endif %}</div>
+<section class="ui-panel"><div class="ui-table-scroll"><table class="ui-table"><thead><tr><th>Đợt kiểm</th><th>Thời gian data</th><th>Ngày kiểm</th><th>Tháng kiểm</th><th>Số HĐ</th><th>Trạng thái</th></tr></thead><tbody>{% for batch in batches %}<tr><td><a href="{% url 'soft_review:batch_detail' batch.pk %}">{{ batch.name }}</a></td><td>{{ batch.date_from|date:'d/m/Y' }} – {{ batch.date_to|date:'d/m/Y' }}</td><td>{{ batch.review_date|date:'d/m/Y' }}</td><td>{{ batch.report_month|date:'m/Y' }}</td><td>{{ batch.total }}</td><td><span class="ui-badge">{% if batch.active %}Đang chạy{% else %}Đã đóng{% endif %}</span></td></tr>{% empty %}<tr><td colspan="6" class="ui-table-empty">Chưa có đợt kiểm.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

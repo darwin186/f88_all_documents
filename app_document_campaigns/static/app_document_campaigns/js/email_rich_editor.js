@@ -55,7 +55,37 @@ document.addEventListener("DOMContentLoaded", () => {
     : escapeHtml(value || "").replace(/\r\n?|\n/g, "<br>");
   const render = (template, context) => sanitize(sanitize(template || "").replace(/{{\s*([a-z_]+)\s*}}/g, (token, key) => Object.hasOwn(context, key) ? escapeHtml(context[key]) : token));
 
+  // Khai báo trước khi khởi tạo: trình soạn TipTap dùng sanitize khi đồng bộ.
+  window.campaignRichEmail = {
+    sanitize,
+    render,
+    insert(source, token) { source?._richEmail?.insert(token); },
+    html(source) { return source?._richEmail?.html() ?? sanitize(source?.value || ""); },
+  };
+
   document.querySelectorAll("[data-rich-email-field]").forEach(wrapper => {
+    // Có TipTap (components/rich_email_editor.html + static/js/email_tiptap_editor.js): dùng TipTap,
+    // giữ nguyên API source._richEmail để response_monitor.js / area_email_config.js không phải đổi.
+    const etRoot = wrapper.querySelector("[data-et-root]");
+    if (etRoot && window.EmailTiptap) {
+      const textarea = wrapper.querySelector("textarea");
+      if (!textarea) return;
+      const scope = wrapper.closest("form") || document;
+      const variables = () => [...scope.querySelectorAll("[data-email-variable], [data-area-email-variable]")]
+        .map(b => ({key: b.dataset.emailVariable || b.dataset.areaEmailVariable, label: b.title || b.textContent.trim()}));
+      const api = window.EmailTiptap.create({root: etRoot, textarea, variables});
+      const surface = etRoot.querySelector("[data-rich-email-editor]");
+      api.editor.on("focus", () => surface?.dispatchEvent(new FocusEvent("focus")));
+      textarea._richEmail = {
+        insert(token) {
+          const match = String(token).match(/^{{\s*([a-z_]+)\s*}}$/);
+          if (match) api.insertVariable(match[1]);
+          else api.editor.chain().focus().insertContent(String(token)).run();
+        },
+        html: () => api.html(),
+      };
+      return;
+    }
     const source = wrapper.querySelector("textarea");
     const editor = wrapper.querySelector("[data-rich-email-editor]");
     if (!source || !editor) return;
@@ -119,10 +149,4 @@ document.addEventListener("DOMContentLoaded", () => {
     source.closest("form")?.addEventListener("submit", () => sync(false));
   });
 
-  window.campaignRichEmail = {
-    sanitize,
-    render,
-    insert(source, token) { source?._richEmail?.insert(token); },
-    html(source) { return source?._richEmail?.html() ?? sanitize(source?.value || ""); },
-  };
 });

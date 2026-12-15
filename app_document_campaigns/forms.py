@@ -11,8 +11,13 @@ from app_document_campaigns.services.email_html import sanitize_email_template
 class CampaignEmailConfigForm(forms.ModelForm):
     class Meta:
         model = CampaignEmailConfig
-        fields = ("from_name", "subject_template", "body_template", "cc_template", "bcc_template", "support_email")
+        fields = (
+            "from_name", "subject_template", "body_template", "cc_template", "bcc_template", "support_email",
+            "reminder_subject_template", "reminder_body_template",
+        )
         labels = {
+            "reminder_subject_template": "Subject email nhắc lại",
+            "reminder_body_template": "Nội dung email nhắc lại",
             "from_name": "Tên hiển thị người gửi",
             "subject_template": "Subject",
             "body_template": "Nội dung email",
@@ -22,15 +27,27 @@ class CampaignEmailConfigForm(forms.ModelForm):
         }
         widgets = {
             "body_template": forms.Textarea(attrs={"rows": 11}),
+            "reminder_body_template": forms.Textarea(attrs={"rows": 11}),
             "cc_template": forms.Textarea(attrs={"rows": 2, "placeholder": "{{area_manager_email}}, {{shop_manager_email}}"}),
             "bcc_template": forms.Textarea(attrs={"rows": 2, "placeholder": "audit@f88.vn"}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Form cũ/client cũ không gửi template nhắc: giữ giá trị hiện có.
+        for name in ("reminder_subject_template", "reminder_body_template"):
+            self.fields[name].required = False
+
     def clean(self):
         cleaned = super().clean()
+        for name in ("reminder_subject_template", "reminder_body_template"):
+            if not (cleaned.get(name) or "").strip():
+                cleaned[name] = getattr(self.instance, name)
         cleaned["body_template"] = sanitize_email_template(cleaned.get("body_template"))
+        cleaned["reminder_body_template"] = sanitize_email_template(cleaned.get("reminder_body_template"))
         try:
             validate_templates(cleaned.get("subject_template"), cleaned.get("body_template"))
+            validate_templates(cleaned.get("reminder_subject_template"), cleaned.get("reminder_body_template"))
             validate_recipient_template(cleaned.get("cc_template"), ALLOWED_VARIABLES)
             validate_recipient_template(cleaned.get("bcc_template"), ALLOWED_VARIABLES)
         except EmailTemplateError as exc:

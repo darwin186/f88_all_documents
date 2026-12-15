@@ -1,14 +1,45 @@
-<div class="is-wide crm-rich-email-field" data-rich-email-field>
-  <span>{{ label }}</span>
-  <span class="crm-rich-email-toolbar" role="toolbar" aria-label="Định dạng nội dung email">
-    <button type="button" data-rich-command="bold" title="In đậm"><strong>B</strong></button>
-    <button type="button" data-rich-command="italic" title="In nghiêng"><em>I</em></button>
-    <button type="button" data-rich-command="underline" title="Gạch chân"><u>U</u></button>
-    <button type="button" data-rich-command="insertUnorderedList" title="Danh sách dấu đầu dòng">• Danh sách</button>
-    <button type="button" data-rich-command="insertOrderedList" title="Danh sách đánh số">1. Danh sách</button>
-    <button type="button" data-rich-command="createLink" title="Chèn liên kết">Liên kết</button>
-    <button type="button" data-rich-command="removeFormat" title="Xóa định dạng">Xóa định dạng</button>
-  </span>
-  <span class="crm-rich-email-editor" contenteditable="true" role="textbox" aria-multiline="true" data-rich-email-editor></span>
-  <span class="crm-rich-email-source">{{ field }}</span>
+{# Trình soạn nội dung email (TipTap). Xem static/js/email_tiptap_editor.js. #}
+{# Dùng: {% include "app_document_campaigns/components/rich_email_editor.html" with field=form.body_template label="Nội dung email" %} #}
+{# manual=True: trang tự gọi EmailTiptap.create (không để email_rich_editor.js tự khởi tạo). #}
+<div class="is-wide crm-rich-email-field"{% if not manual %} data-rich-email-field{% endif %}>
+  {% if label %}<span class="et-label">{{ label }}</span>{% endif %}
+  <div class="et" data-et-root>
+    <div class="et-toolbar" role="toolbar" aria-label="Định dạng nội dung email">
+      <button type="button" data-et-cmd="undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button type="button" data-et-cmd="redo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+      <span class="et-sep" aria-hidden="true"></span>
+      <button type="button" data-et-cmd="paragraph" title="Đoạn văn" class="et-text">Aa</button>
+      <button type="button" data-et-cmd="h2" title="Tiêu đề lớn" class="et-text">H2</button>
+      <button type="button" data-et-cmd="h3" title="Tiêu đề nhỏ" class="et-text">H3</button>
+      <span class="et-sep" aria-hidden="true"></span>
+      <button type="button" data-et-cmd="bold" title="In đậm (Ctrl+B)" aria-label="In đậm" class="et-text"><b>B</b></button>
+      <button type="button" data-et-cmd="italic" title="In nghiêng (Ctrl+I)" aria-label="In nghiêng" class="et-text"><i>I</i></button>
+      <button type="button" data-et-cmd="underline" title="Gạch chân (Ctrl+U)" aria-label="Gạch chân" class="et-text"><u>U</u></button>
+      <button type="button" data-et-cmd="strike" title="Gạch ngang" aria-label="Gạch ngang" class="et-text"><s>S</s></button>
+      <span class="et-sep" aria-hidden="true"></span>
+      <button type="button" data-et-cmd="bullet" title="Danh sách chấm" aria-label="Danh sách chấm"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></button>
+      <button type="button" data-et-cmd="ordered" title="Danh sách số" aria-label="Danh sách số"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4h1v4M4 8h2"/><path d="M4 14h2l-2 3h2"/></svg></button>
+      <button type="button" data-et-cmd="quote" title="Trích dẫn" aria-label="Trích dẫn"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h4v4c0 3-2 5-4 5"/><path d="M14 7h4v4c0 3-2 5-4 5"/></svg></button>
+      <button type="button" data-et-cmd="link" title="Chèn liên kết" aria-label="Chèn liên kết"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
+      <span class="et-sep" aria-hidden="true"></span>
+      <button type="button" data-et-cmd="clear" title="Xóa định dạng" aria-label="Xóa định dạng"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h12v2"/><path d="M10 5 7 19"/><path d="m15 14 5 5M20 14l-5 5"/></svg></button>
+    </div>
+    <div class="et-surface" data-et-surface data-rich-email-editor></div>
+    <div class="et-bubble" data-et-bubble role="toolbar" aria-label="Định dạng nhanh">
+      <button type="button" data-et-cmd="bold" aria-label="In đậm" class="et-text"><b>B</b></button>
+      <button type="button" data-et-cmd="italic" aria-label="In nghiêng" class="et-text"><i>I</i></button>
+      <button type="button" data-et-cmd="underline" aria-label="Gạch chân" class="et-text"><u>U</u></button>
+      <button type="button" data-et-cmd="strike" aria-label="Gạch ngang" class="et-text"><s>S</s></button>
+      <span class="et-sep" aria-hidden="true"></span>
+      <button type="button" data-et-cmd="link" aria-label="Chèn liên kết"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
+      <button type="button" data-et-cmd="clear" aria-label="Xóa định dạng"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h12v2"/><path d="M10 5 7 19"/><path d="m15 14 5 5M20 14l-5 5"/></svg></button>
+    </div>
+    <div class="et-link" data-et-link hidden>
+      <label><span>Liên kết</span><input type="text" placeholder="https://… hoặc mailto:…" aria-label="Địa chỉ liên kết"></label>
+      <div class="et-link-tokens" data-et-link-tokens></div>
+      <small class="et-link-error" data-et-link-error hidden>Chỉ nhận http, https, mailto hoặc tham số link.</small>
+      <div class="et-link-actions"><button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" data-et-link-remove>Gỡ liên kết</button><button type="button" class="ui-btn ui-btn-primary ui-btn-sm" data-et-link-apply>Áp dụng</button></div>
+    </div>
+    <div class="et-source">{{ field }}</div>
+  </div>
 </div>

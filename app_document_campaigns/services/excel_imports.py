@@ -12,6 +12,7 @@ from app_document_campaigns.services.imports import CampaignImportError, stage_i
 EXCEL_SOURCE_NAME = "team-cleaning-excel"
 MAX_WORKBOOK_SIZE = 10 * 1024 * 1024
 MAX_WORKBOOK_ROWS = 100_000
+MAX_BLANK_ROW_RUN = 100
 
 
 def _plain_value(cell):
@@ -64,9 +65,6 @@ def _parse_data_rows(workbook, version):
     if "Lỗi chứng từ" not in workbook.sheetnames:
         raise CampaignImportError("File thiếu sheet Lỗi chứng từ.")
     sheet = workbook["Lỗi chứng từ"]
-    if sheet.max_row > MAX_WORKBOOK_ROWS + 1:
-        raise CampaignImportError(f"File vượt quá giới hạn {MAX_WORKBOOK_ROWS} dòng.")
-
     label_to_field = {label: field for field, label, _, _ in COLUMNS}
     headers = [cell.value for cell in sheet[1]]
     if len(headers) != len(set(headers)):
@@ -83,9 +81,17 @@ def _parse_data_rows(workbook, version):
     }
     parsed = []
     removed_formula_error = None
+    blank_run = 0
     for cells in sheet.iter_rows(min_row=2):
         if not any(cell.value not in (None, "") for cell in cells):
+            # Excel hay kéo định dạng xuống hàng triệu dòng trống; dừng khi hết dữ liệu thật.
+            blank_run += 1
+            if blank_run >= MAX_BLANK_ROW_RUN:
+                break
             continue
+        blank_run = 0
+        if len(parsed) >= MAX_WORKBOOK_ROWS:
+            raise CampaignImportError(f"File vượt quá giới hạn {MAX_WORKBOOK_ROWS} dòng.")
         try:
             row = {field: _plain_value(cells[index]) for index, field in positions.items()}
         except CampaignImportError as exc:

@@ -833,7 +833,7 @@ class AdmIncomingDispatchTests(TestCase):
 
         response = self.client.post(
             reverse("admindocuments:parcel_batch_confirm", args=[batch.token]),
-            data={"confirmed": "1", "actual_receiver_name": "Nhan Vien", "actual_receiver_employee_code": "E001"},
+            data={"confirmed": "1", "parcel_ids": [parcel_one.id, parcel_two.id], "actual_receiver_name": "Nhan Vien", "actual_receiver_employee_code": "E001"},
         )
 
         self.assertEqual(response.status_code, 302)
@@ -846,6 +846,42 @@ class AdmIncomingDispatchTests(TestCase):
         self.assertIsNotNone(parcel_one.confirmed_at)
         self.assertIsNotNone(parcel_one.completed_at)
         self.assertIsNotNone(batch.confirmed_at)
+
+        # Xác nhận một phần: chỉ kiện được chọn hoàn tất, lô vẫn mở
+        parcel_three = AdmParcelReceipt.objects.create(
+            document_number="PK-C-03", received_by=self.vanthu_user,
+            recipient_department="Hanh chinh nhan su", recipient_directory=self.recipient_entry,
+            recipient_name="Nhan Vien", recipient_employee_code="E001", recipient_gapo_user_id="10001",
+            parcel_type="hoso", sender_unit="Vnpost", receiving_company=self.company_f88,
+            status=self.dispatch_status_2, created_by=self.vanthu_user,
+        )
+        parcel_four = AdmParcelReceipt.objects.create(
+            document_number="PK-C-04", received_by=self.vanthu_user,
+            recipient_department="Hanh chinh nhan su", recipient_directory=self.recipient_entry,
+            recipient_name="Nhan Vien", recipient_employee_code="E001", recipient_gapo_user_id="10001",
+            parcel_type="hoso", sender_unit="Vnpost", receiving_company=self.company_f88,
+            status=self.dispatch_status_2, created_by=self.vanthu_user,
+        )
+        partial = AdmParcelNotificationBatch.objects.create(
+            recipient_directory=self.recipient_entry, recipient_name="Nhan Vien",
+            recipient_employee_code="E001", recipient_gapo_user_id="10001",
+            recipient_department="Hanh chinh nhan su", parcel_count=2,
+            status=AdmParcelNotificationBatch.Status.SENT,
+        )
+        partial.parcels.set([parcel_three, parcel_four])
+        url = reverse("admindocuments:parcel_batch_confirm", args=[partial.token])
+        self.client.post(url, data={"confirmed": "1", "parcel_ids": [parcel_three.id]})
+        parcel_three.refresh_from_db()
+        parcel_four.refresh_from_db()
+        partial.refresh_from_db()
+        self.assertEqual(parcel_three.status_id, self.dispatch_status_4.code)
+        self.assertEqual(parcel_four.status_id, self.dispatch_status_2.code)
+        self.assertNotEqual(partial.status, AdmParcelNotificationBatch.Status.CONFIRMED)
+        self.client.post(url, data={"confirmed": "1", "parcel_ids": [parcel_four.id]})
+        parcel_four.refresh_from_db()
+        partial.refresh_from_db()
+        self.assertEqual(parcel_four.status_id, self.dispatch_status_4.code)
+        self.assertEqual(partial.status, AdmParcelNotificationBatch.Status.CONFIRMED)
 
     def test_parcel_batch_confirm_qr_returns_svg(self):
         self.client.login(username="vanthu", password="secret")

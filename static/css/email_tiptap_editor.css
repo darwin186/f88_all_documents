@@ -1,0 +1,54 @@
+/* Trình soạn nội dung email TipTap (static/js/email_tiptap_editor.js). Dùng ở Master Data · Template email và các dialog email của chiến dịch.
+   Font: kế thừa font của trang (không tự đặt). */
+.et { position: relative; display: flex; flex-direction: column; color: #17231c; font-weight: 400; text-transform: none; letter-spacing: normal; border: 1px solid #e3eae6; border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.et:focus-within { border-color: #9fd3b6; box-shadow: 0 0 0 3px rgba(0, 132, 74, .08); }
+.et-toolbar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px; border-bottom: 1px solid #e3eae6; border-radius: 12px 12px 0 0; background: rgba(255, 255, 255, .96); backdrop-filter: blur(6px); }
+.et-toolbar button, .et-bubble button { display: inline-grid; min-width: 28px; height: 28px; place-items: center; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; color: #3d4b43; font-family: inherit; font-size: 12px; cursor: pointer; transition: background .12s, color .12s; }
+.et-toolbar button:hover:not(:disabled) { background: #ecf5ef; color: var(--ui-primary); }
+.et-toolbar button.is-active { background: #e1f3e8; color: #07703e; }
+.et-toolbar button:disabled { color: #c3ccc7; cursor: default; }
+.et-text { font-weight: 600; }
+.et-sep { width: 1px; height: 18px; margin: 0 4px; background: #e3eae6; }
+.et-surface { min-height: 320px; cursor: text; }
+.et-content { min-height: 320px; padding: 16px 18px 22px; outline: 0; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.et-content > * + * { margin-top: .55em; }
+.et-content h2 { font-size: 17px; font-weight: 650; line-height: 1.35; }
+.et-content h3 { font-size: 14px; font-weight: 650; line-height: 1.4; }
+.et-content ul { padding-left: 22px; list-style: disc; }
+.et-content ol { padding-left: 22px; list-style: decimal; }
+.et-content li p { margin: 0; }
+.et-content blockquote { margin-left: 0; padding: 4px 0 4px 12px; border-left: 3px solid #b9dec8; color: #4b5a52; }
+.et-content a { color: #007a45; text-decoration: underline; text-underline-offset: 2px; }
+.et-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #a3aea8; pointer-events: none; }
+.et-chip { display: inline-flex; align-items: center; margin: 0 1px; padding: 0 7px; border: 1px solid #bfe3cd; border-radius: 99px; background: #eaf7ef; color: #07703e; font-size: 11.5px; font-weight: 600; line-height: 1.55; white-space: nowrap; vertical-align: baseline; cursor: default; user-select: all; }
+.et-chip::before { content: "{ }"; margin-right: 4px; color: #6bb48a; font-family: var(--ui-font-code); font-size: 9px; font-weight: 500; }
+.et-chip.is-unknown { border-color: #f5c2c0; background: #fdecec; color: #b42318; }
+.et-chip.is-unknown::before { color: #e48a85; }
+.ProseMirror-selectednode.et-chip, .et-chip.ProseMirror-selectednode { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
+.et-bubble { z-index: 40; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: #17231c; box-shadow: 0 12px 28px -10px rgba(0, 0, 0, .45); }
+.et-bubble button { color: #e8efe9; }
+.et-bubble button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+.et-bubble button.is-active { background: rgba(124, 214, 160, .22); color: #8ee0ad; }
+.et-bubble .et-sep { background: rgba(255, 255, 255, .18); }
+.et-link { position: fixed; z-index: 70; display: grid; gap: 8px; width: 300px; padding: 12px; border: 1px solid #e3eae6; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -14px rgba(15, 52, 32, .35); animation: et-in .14s ease-out; }
+.et-link label { display: grid; gap: 4px; }
+.et-link label span { color: #6f7d75; font-size: 10px; font-weight: 600; }
+.et-link input { height: 32px; padding: 0 10px; border: 1px solid var(--ui-border-strong); border-radius: 8px; font-family: inherit; font-size: 12px; }
+.et-link input:focus { outline: 0; border-color: #9fd3b6; box-shadow: 0 0 0 3px rgba(0, 132, 74, .1); }
+.et-link-tokens { display: flex; flex-wrap: wrap; gap: 4px; }
+.et-link-tokens:empty { display: none; }
+.et-link-tokens button { padding: 2px 8px; border: 1px solid #bfe3cd; border-radius: 99px; background: #eaf7ef; color: #07703e; font-family: inherit; font-size: 10px; font-weight: 600; cursor: pointer; }
+.et-link-tokens button:hover { border-color: var(--ui-primary); }
+.et-link-error { color: #b42318; font-size: 10px; }
+.et-link-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.et-source { display: none; }
+.et-menu { position: fixed; z-index: 70; width: 290px; max-height: 280px; overflow-y: auto; padding: 4px; border: 1px solid #e3eae6; border-radius: 11px; background: #fff; box-shadow: 0 18px 40px -14px rgba(15, 52, 32, .35); animation: et-in .12s ease-out; font-size: 12px; line-height: 1.4; }
+.et-menu-head { padding: 6px 9px 4px; color: #6f7d75; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.et-menu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: #17231c; text-align: left; font-family: inherit; font-size: 12px; cursor: pointer; }
+.et-menu button.is-active, .et-menu button:hover { background: #ecf5ef; }
+.et-menu code { color: #07703e; font-family: var(--ui-font-code); font-size: 10px; }
+.et-menu em { color: #6f7d75; font-size: 11px; font-style: normal; font-weight: 600; }
+.et-menu-empty { padding: 8px 10px; color: #6f7d75; }
+.et-label { display: block; margin-bottom: 6px; }
+@keyframes et-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .et-link, .et-menu { animation: none; } }

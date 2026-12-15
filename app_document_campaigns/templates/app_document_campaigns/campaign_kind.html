@@ -34,7 +34,7 @@
 <div class="campaign-kind-page">
   <a href="{% url 'document_campaigns:campaign_list' %}" class="text-[10px] text-gray-500 hover:text-emerald-700">← Danh sách chiến dịch</a>
   <form method="get" action="{% url 'document_campaigns:campaign_create' %}" class="campaign-kind-card mt-4">
-    <div class="campaign-kind-head"><small>TẠO CHIẾN DỊCH</small><h1>Anh muốn tạo loại chiến dịch nào?</h1><p>Mỗi loại có biểu mẫu cấu hình và tiến trình xử lý riêng.</p></div>
+    <div class="campaign-kind-head"><small>TẠO CHIẾN DỊCH</small><p>Mỗi loại có biểu mẫu cấu hình và tiến trình xử lý riêng.</p></div>
     <div class="campaign-kind-body">
       {% if kind_error %}<p role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] text-red-700">{{ kind_error }}</p>{% endif %}
       <label>Loại chiến dịch <span class="text-red-500">*</span></label>

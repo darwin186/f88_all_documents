@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.humanize',
     "app_documents.apps.AppDocumentsConfig",
     "app_document_campaigns.apps.AppDocumentCampaignsConfig",
+    "app_soft_review.apps.SoftReviewConfig",
     "app_admindocuments.apps.AdmindocumentsConfig",
     "app_workshift.apps.AppWorkshiftConfig",
     "gapo_relay.apps.GapoRelayConfig",

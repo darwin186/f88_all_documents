@@ -1,96 +1,54 @@
-{% extends 'app_documents/base.html' %}
-{% load static %}
-{% block content %}
+{% extends 'registration/auth_base.html' %}
 
-<!-- Tailwind play CDN for this page -->
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          f88: '#16a34a',
-          f88dark: '#0b6b2f'
-        }
-      }
-    }
-  }
-</script>
-<style>
-  #mynavbar { display: none !important; }
-  .footer { display: none !important; }
-</style>
+{% block title %}Đăng nhập{% endblock %}
 
-<div class="min-h-screen bg-gradient-to-b from-emerald-50 via-white to-white flex flex-col">
-  <div class="py-10 text-center">
-    <div class="mt-4 flex justify-center">
-      <a href="{% url 'home' %}"><img src="https://f88.vn/images/root/logo-f88-primary.svg" alt="F88" class="h-12"></a>
-    </div>
-    <h1 class="text-3xl font-bold text-f88dark tracking-wide mt-4 mb-2">HỆ THỐNG CHỨNG TỪ</h1>
-    <p class="text-gray-600">Đăng nhập để tiếp tục</p>
-  </div>
+{% block panel %}
 
-  <div class="max-w-xl w-full mx-auto px-4">
-    {% if form.errors %}
-      <div class="mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
-        Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng thử lại.
+    <form class="login-form" method="post" action="{% url 'login' %}" data-liquid-submit data-liquid-check>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <div>
+        <h1>Đăng nhập</h1>
+        <p class="login-sub">Dùng tài khoản nội bộ F88 của bạn.</p>
       </div>
-    {% endif %}
-    {% if messages %}
-      {% for message in messages %}
-        <div class="mb-4 rounded-lg px-4 py-3 text-sm border
-          {% if message.tags == 'error' %} border-red-200 bg-red-50 text-red-700
-          {% elif message.tags == 'warning' %} border-amber-200 bg-amber-50 text-amber-700
-          {% else %} border-emerald-200 bg-emerald-50 text-emerald-700
-          {% endif %}">
-          {{ message }}
-        </div>
-      {% endfor %}
-    {% endif %}
 
-    <div class="bg-white shadow-xl shadow-emerald-100/60 rounded-2xl border border-gray-100 p-6">
-      <h2 class="text-xl font-semibold text-gray-900 text-center mb-6">Xin chào bạn</h2>
-      <form method="post" action="{% url 'login' %}" class="space-y-4">
-        {% csrf_token %}
-        <div>
-          <label for="username" class="block text-sm font-medium text-gray-700 mb-1">Tên đăng nhập</label>
-          <input type="text" id="username" name="username" required
-                 class="w-full rounded-lg border border-gray-200 px-3 py-2 focus:ring-2 focus:ring-f88 focus:border-f88 outline-none"
-                 placeholder="Nhập tên đăng nhập">
+      {% if form.errors %}
+        <div class="login-alert is-error" role="alert">Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng thử lại.</div>
+      {% endif %}
+      {% for message in messages %}
+        <div class="login-alert{% if message.level_tag == 'error' %} is-error{% elif message.level_tag == 'warning' %} is-warning{% endif %}" role="alert">{{ message }}</div>
+      {% endfor %}
+
+      <div class="login-fields">
+        <div class="login-field">
+          <label for="username">Tên đăng nhập</label>
+          <div class="login-control">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A79B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>
+            <input type="text" id="username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" placeholder="vd: vh_admin_001" required autofocus>
+          </div>
         </div>
-        <div>
-          <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Mật khẩu</label>
-          <div class="relative">
-            <input type="password" id="password" name="password" required
-                   class="w-full rounded-lg border border-gray-200 px-3 py-2 pr-10 focus:ring-2 focus:ring-f88 focus:border-f88 outline-none"
-                   placeholder="Nhập mật khẩu">
-            <button type="button" onclick="togglePasswordVisibility('password')" class="absolute inset-y-0 right-0 px-3 text-gray-500 hover:text-f88dark">
-              👁️
+
+        <div class="login-field">
+          <label for="password">Mật khẩu</label>
+          <div class="login-control">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A79B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+            <input type="password" id="password" name="password" autocomplete="current-password" placeholder="••••••••••" required>
+            <button type="button" class="login-eye" aria-label="Hiện mật khẩu" aria-pressed="false">
+              <svg class="icon-show" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A8F82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              <svg class="icon-hide" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00A651" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"></path><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"></path></svg>
             </button>
           </div>
         </div>
-        <div class="flex items-center justify-between text-sm">
-          <label class="inline-flex items-center gap-2 text-gray-700">
-            <input type="checkbox" class="rounded border-gray-300 text-f88 focus:ring-f88">
-            Ghi nhớ mật khẩu
-          </label>
-          <a href="{% url 'password_reset' %}" class="text-f88 hover:text-f88dark font-medium">Quên mật khẩu?</a>
-        </div>
-        <input type="hidden" name="next" value="{{ next }}">
-        <button type="submit"
-                class="w-full bg-f88 hover:bg-f88dark text-white font-semibold py-2.5 rounded-lg shadow-sm transition">
-          Đăng nhập
-        </button>
-      </form>
-    </div>
-  </div>
-</div>
 
-<script>
-  function togglePasswordVisibility(inputId) {
-    var passwordInput = document.getElementById(inputId);
-    var type = passwordInput.getAttribute("type") === "password" ? "text" : "password";
-    passwordInput.setAttribute("type", type);
-  }
-</script>
+        <div class="login-options">
+          <a href="{% url 'password_reset' %}">Quên mật khẩu?</a>
+        </div>
+      </div>
+
+      <button type="submit" class="login-submit">
+        <span>Đăng nhập</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      </button>
+    </form>
 {% endblock %}

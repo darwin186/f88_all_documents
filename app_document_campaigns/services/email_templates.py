@@ -253,8 +253,11 @@ def render_campaign_email(
     *,
     recipient_override=None,
     response_deadline=None,
+    reminder=False,
 ):
-    validate_templates(config.subject_template, config.body_template)
+    subject_template = config.reminder_subject_template if reminder else config.subject_template
+    body_template = config.reminder_body_template if reminder else config.body_template
+    validate_templates(subject_template, body_template)
     validate_recipient_template(config.cc_template, ALLOWED_VARIABLES)
     validate_recipient_template(config.bcc_template, ALLOWED_VARIABLES)
     context = template_context(
@@ -276,8 +279,8 @@ def render_campaign_email(
         raise EmailTemplateError("Địa chỉ From của hệ thống chưa được cấu hình hợp lệ.")
     from_email = formataddr((config.from_name, from_address)) if config.from_name and from_address else from_address
     return RenderedCampaignEmail(
-        subject=_render(config.subject_template, context).strip(),
-        body=_render(config.body_template, context),
+        subject=_render(subject_template, context).strip(),
+        body=_render(body_template, context),
         to=[to_email],
         cc=cc,
         bcc=bcc,

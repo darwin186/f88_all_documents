@@ -373,8 +373,19 @@ class AdmAdministrativeDocument(models.Model):
             )
             if not valid_void_transition:
                 self.document_number_full = previous.document_number_full
+                renumbered = self.number_for_signer(previous)
+                if renumbered:
+                    self.document_number_full = renumbered
+                    update_fields = kwargs.get("update_fields")
+                    if update_fields is not None and "document_number_full" not in update_fields:
+                        kwargs["update_fields"] = [*update_fields, "document_number_full"]
 
         super().save(*args, **kwargs)
+        if previous and self.document_number_full != previous.document_number_full and not self.is_void:
+            # Documents that cite this one keep a copy of its number; keep it in sync.
+            AdmAdministrativeDocument.objects.filter(
+                reference_document_id=self.pk, reference_number=previous.document_number_full,
+            ).update(reference_number=self.document_number_full)
 
         try:
             if is_create:
@@ -395,6 +406,20 @@ class AdmAdministrativeDocument(models.Model):
                     )
         except Exception:
             pass
+
+    def number_for_signer(self, previous):
+        """Number with only the trailing signer code replaced, or None when unchanged.
+
+        The head (running number, suffix, year, type-company) always comes from the stored
+        number, never from current master data. Void documents keep their number.
+        """
+        if previous.is_void or self.is_void or self.signer_role_id == previous.signer_role_id:
+            return None
+        head, sep, _old_signer = previous.document_number_full.rpartition("/")
+        code = self.signer_role.code if self.signer_role_id else "NA"
+        if not sep or "/" in code:
+            return None
+        return f"{head}/{code}"
 
     def _serialize_fields(self):
         """Snapshot of key fields for history (stringified for readability)."""

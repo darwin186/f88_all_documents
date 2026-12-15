@@ -1,3 +1,4 @@
+{% load static %}<script src="{% static 'js/liquid-transition.js' %}?v=20261214d"></script>
 <div class="relative text-[9px] text-gray-700" data-user-menu>
       <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 hover:bg-gray-50" data-user-toggle aria-expanded="false">
         <div class="hidden sm:flex flex-col leading-tight text-right">
@@ -31,7 +32,7 @@
           Admin portal
         </a>
         {% endif %}
-        <form action="{% url 'logout' %}" method="post">
+        <form action="{% url 'logout' %}" method="post" data-liquid-submit="Đang đăng xuất…">
           {% csrf_token %}
           <button type="submit" class="w-full text-left flex items-center gap-2 px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50">
             Đăng xuất

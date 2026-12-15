@@ -4,7 +4,7 @@
 {% block title %}Theo dõi phản hồi · {{ campaign.code }}{% endblock %}
 {% block top_nav %}{% include "app_documents/components/top_nav_v2.html" %}{% endblock %}
 {% block main_extra_class %}pt-20 crm-monitor-main{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"><link rel="stylesheet" href="{% static 'app_document_campaigns/css/campaign_monitor.css' %}?v=20261019-1"><link rel="stylesheet" href="{% static 'app_document_campaigns/css/datetime_picker.css' %}?v=20261002-2"><script src="https://cdn.jsdelivr.net/npm/flatpickr"></script><script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/vn.js"></script><script src="{% static 'app_document_campaigns/js/datetime_picker.js' %}?v=20261002-2" defer></script><script src="{% static 'app_document_campaigns/js/campaign_shop_links.js' %}" defer></script><script src="{% static 'app_document_campaigns/js/email_rich_editor.js' %}?v=20261015-1" defer></script><script src="{% static 'app_document_campaigns/js/response_monitor.js' %}?v=20261008-2" defer></script><script src="{% static 'app_document_campaigns/js/bulk_email_batches.js' %}?v=20261006-1" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"><link rel="stylesheet" href="{% static 'app_document_campaigns/css/campaign_monitor.css' %}?v=20261019-1"><link rel="stylesheet" href="{% static 'app_document_campaigns/css/datetime_picker.css' %}?v=20261002-2"><script src="https://cdn.jsdelivr.net/npm/flatpickr"></script><script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/vn.js"></script><script src="{% static 'app_document_campaigns/js/datetime_picker.js' %}?v=20261002-2" defer></script><script src="{% static 'app_document_campaigns/js/campaign_shop_links.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/email_tiptap_editor.css' %}?v=20261215-2"><script src="{% static 'vendor/tiptap/tiptap-3.35.2.min.js' %}" defer></script><script src="{% static 'js/email_tiptap_editor.js' %}?v=20261215-5" defer></script><script src="{% static 'app_document_campaigns/js/email_rich_editor.js' %}?v=20261215-1" defer></script><script src="{% static 'app_document_campaigns/js/response_monitor.js' %}?v=20261203-1" defer></script><script src="{% static 'app_document_campaigns/js/bulk_email_batches.js' %}?v=20261006-1" defer></script><script src="{% static 'app_document_campaigns/js/reminder_email.js' %}?v=20261203-2" defer></script>{% endblock %}
 {% block content %}
 {% campaign_workflow 3 %}
 
@@ -13,9 +13,9 @@
   {% include "app_document_campaigns/includes/response_monitor_filters.html" %}
   {% include "app_document_campaigns/includes/response_monitor_tabs.html" %}
   <section class="crm-card crm-table-wrap" data-freeze-grid>
-    <table class="crm-table"><thead><tr><th>PGD</th><th>Quản lý vùng</th><th>Quản lý khu vực</th><th>Tiến độ</th><th>Phản hồi</th>{% if can_manage_shop_links %}<th>Link PGD</th>{% endif %}<th>Cập nhật cuối</th><th>Thao tác</th></tr></thead>
+    <table class="crm-table"><thead><tr>{% if can_manage_shop_links %}<th class="crm-select-col"><input type="checkbox" data-remind-select-all aria-label="Chọn tất cả PGD có thể nhắc"></th>{% endif %}<th>PGD</th><th>Quản lý vùng</th><th>Quản lý khu vực</th><th>Tiến độ</th><th>Phản hồi</th>{% if can_manage_shop_links %}<th>Link PGD</th>{% endif %}<th>Cập nhật cuối</th><th>Thao tác</th></tr></thead>
       <tbody>{% for row in rows %}<tr data-shop-link-row data-shop-id="{{ row.shop_id }}" data-shop-code="{{ row.shop__shop_code }}" data-shop-name="{{ row.shop__shop_name }}">
-        <td><a class="crm-link" href="{% url 'document_campaigns:shop_response_monitor_detail' campaign.id row.shop_id %}">{{ row.shop__shop_code }} · {{ row.shop__shop_name }}</a><small class="crm-muted">{{ row.shop__shop_email|default:"Chưa cấu hình email" }}</small></td>
+        {% if can_manage_shop_links %}<td class="crm-select-col"><input type="checkbox" data-remind-select value="{{ row.shop_id }}" aria-label="Chọn {{ row.shop__shop_code }} để nhắc lại" {% if not row.can_remind %}disabled{% endif %}></td>{% endif %}<td><a class="crm-link" href="{% url 'document_campaigns:shop_response_monitor_detail' campaign.id row.shop_id %}">{{ row.shop__shop_code }} · {{ row.shop__shop_name }}</a><small class="crm-muted">{{ row.shop__shop_email|default:"Chưa cấu hình email" }}</small></td>
         <td>{{ row.region_manager_name|default:"—" }}</td><td>{{ row.area_manager_name|default:"—" }}</td>
         <td><strong>{{ row.progress }}%</strong><small class="crm-muted">{{ row.answered_errors }}/{{ row.total_errors }} dòng</small><div class="crm-progress"><span style="width:{{ row.progress }}%;background:hsl({{ row.progress_hue }},65%,43%)"></span></div></td>
         <td><span class="crm-status {{ row.status }}">{{ row.status_label }}</span><small class="crm-muted">Hạn: {{ row.deadline|date:"H:i d/m/Y"|default:"—" }}</small></td>
@@ -24,11 +24,12 @@
         <td class="crm-link-actions"><div class="crm-row-actions">{% if can_manage_shop_links %}
           <form method="post" action="{% url 'document_campaigns:issue_campaign_shop_link' campaign.id row.shop_id %}" data-issue-link data-has-link="{% if row.access_link %}true{% else %}false{% endif %}">{% csrf_token %}<button class="ui-btn ui-btn-secondary ui-btn-sm" {% if not campaign.response_deadline %}disabled{% endif %}>{% if row.access_link %}Đổi link{% else %}Tạo link{% endif %}</button></form>
           <form method="post" action="{% url 'document_campaigns:email_shop_link' campaign.id row.shop_id %}" data-email-link>{% csrf_token %}<button class="ui-btn ui-btn-secondary ui-btn-sm" {% if not row.can_email %}disabled{% endif %}>Gửi Email</button></form>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-remind-one="{{ row.shop_id }}" title="Gửi email nhắc lại, giữ nguyên link PGD đã nhận" {% if not row.can_remind %}disabled{% endif %}>Nhắc lại</button>
           <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-extend-deadline data-url="{% url 'document_campaigns:extend_shop_deadline' campaign.id row.shop_id %}" data-deadline="{{ row.deadline|date:'Y-m-d' }}T{{ row.deadline|date:'H:i' }}" {% if not row.can_extend %}disabled{% endif %}>Gia hạn</button>
           {% endif %}<a class="crm-link" href="{% url 'document_campaigns:shop_response_monitor_detail' campaign.id row.shop_id %}">Xem phản hồi →</a></div>
           {% if can_manage_shop_links %}<div class="dec-link-result" data-link-result hidden><input readonly data-link-url aria-label="Link phản hồi PGD"><button type="button" class="ui-btn ui-btn-info ui-btn-sm" data-copy-link>Copy</button></div><p class="dec-link-feedback" data-link-feedback aria-live="polite"></p>{% endif %}
         </td>
-      </tr>{% empty %}<tr><td colspan="8" class="crm-empty">Không có PGD trong phạm vi hoặc bộ lọc đã chọn.</td></tr>{% endfor %}</tbody>
+      </tr>{% empty %}<tr><td colspan="9" class="crm-empty">Không có PGD trong phạm vi hoặc bộ lọc đã chọn.</td></tr>{% endfor %}</tbody>
     </table>
   </section>
   <nav class="crm-pagination" aria-label="Phân trang PGD"><span>{{ page.start_index }}–{{ page.end_index }}/{{ page.paginator.count }} PGD</span><div>
@@ -42,6 +43,7 @@
   {% include "app_document_campaigns/includes/common_deadline_dialog.html" %}
   {% include "app_document_campaigns/includes/campaign_email_dialogs.html" %}
   {% include "app_document_campaigns/includes/bulk_email_dialog.html" %}
+  <div data-remind-config data-send-url="{% url 'document_campaigns:send_bulk_email_batches' campaign.id %}" data-csrf="{{ csrf_token }}" hidden></div>
   <dialog class="crm-extend-dialog crm-schedule-dialog" data-extend-dialog><form data-extend-form>{% csrf_token %}<h2>Gia hạn phản hồi PGD</h2><p data-extend-shop></p>{% include "app_document_campaigns/components/datetime_picker.html" with name="deadline" %}<div><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-close-extend>Hủy</button><button class="ui-btn ui-btn-primary">Lưu gia hạn</button></div></form></dialog>{% endif %}
 </div>
 {% endblock %}

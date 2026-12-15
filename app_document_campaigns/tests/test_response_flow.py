@@ -852,6 +852,53 @@ class ShopResponseFlowTests(TestCase):
         self.assertIn("/respond/", message["body"]["content"])
 
     @override_settings(**GRAPH_TEST_SETTINGS)
+    @patch("app_document_campaigns.tasks.send_bulk_campaign_email_batches.delay")
+    def test_admin_can_send_reminder_and_old_link_stays_valid(self, queue_task):
+        from app_document_campaigns.services.access_links import resolve_shop_access_link
+        admin = self._scoped_user("reminder-admin", "admin")
+        self.client.force_login(admin)
+        link, old_token = issue_shop_access_link(
+            campaign=self.campaign, shop=self.shop, allowed_email=self.shop.shop_email, created_by=admin,
+        )
+        original_digest = link.token_digest
+        send_url = reverse("document_campaigns:send_bulk_email_batches", kwargs={"campaign_id": self.campaign.pk})
+        sent = self._post_json(send_url, {"kind": "pgd_reminder", "batches": [[self.shop.pk]]})
+        self.assertEqual(sent.status_code, 202)
+        batch = CampaignEmailBatch.objects.get(email_type=CampaignEmailBatch.EmailType.PGD_REMINDER)
+        self.assertEqual(batch.deliveries.count(), 1)
+        message = queue_task.call_args.args[0][0]["messages"][0]
+        self.assertTrue(message["subject"].startswith("[NHẮC LẠI]"))
+        link.refresh_from_db()
+        self.assertEqual(link.token_digest, original_digest)
+        # link cũ vẫn dùng được; link trong email nhắc là token mới, cũng hợp lệ
+        self.assertEqual(resolve_shop_access_link(old_token).pk, link.pk)
+        import re
+        new_token = re.search(r"/respond/([^/\"&<\s]+)/", message["body"]["content"]).group(1)
+        self.assertNotEqual(new_token, old_token)
+        self.assertEqual(resolve_shop_access_link(new_token).pk, link.pk)
+        check_url = reverse("document_campaigns:reminder_preflight", kwargs={"campaign_id": self.campaign.pk})
+        check = self.client.get(check_url, {"shop_ids": str(self.shop.pk)}).json()
+        self.assertEqual([item["id"] for item in check["eligible"]], [self.shop.pk])
+        self.assertEqual(check["eligible"][0]["reminder_count"], 1)
+        self.assertTrue(check["preview"]["subject"].startswith("[NHẮC LẠI]"))
+        self.assertEqual(self.client.get(check_url, {"shop_ids": ""}).status_code, 400)
+        # PGD chưa có link thì không nằm trong danh sách nhắc
+        prepared = self.client.get(
+            reverse("document_campaigns:prepare_bulk_email_batches", kwargs={"campaign_id": self.campaign.pk}),
+            {"kind": "pgd_reminder"},
+        )
+        self.assertEqual(prepared.json()["eligible"], 1)
+        link.delete()
+        prepared = self.client.get(
+            reverse("document_campaigns:prepare_bulk_email_batches", kwargs={"campaign_id": self.campaign.pk}),
+            {"kind": "pgd_reminder"},
+        )
+        self.assertEqual(prepared.json()["eligible"], 0)
+        check = self.client.get(check_url, {"shop_ids": str(self.shop.pk)}).json()
+        self.assertEqual(check["eligible"], [])
+        self.assertEqual(check["excluded"][0]["reason"], "Chưa phát hành link cho PGD")
+
+    @override_settings(**GRAPH_TEST_SETTINGS)
     def test_step5_shows_and_prepares_area_confirmation_bulk_email(self):
         admin = self._scoped_user("bulk-area-email-admin", "admin")
         self.client.force_login(admin)

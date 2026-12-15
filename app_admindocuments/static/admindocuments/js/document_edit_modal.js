@@ -117,8 +117,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const response = await fetch(form.dataset.liveUrl, {method: 'POST', body, headers: {'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded'}});
       const result = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : null;
-      if (!response.ok || !result?.ok) throw new Error(result?.error || 'Không thể lưu giá trị. Vui lòng thử lại.');
+      if (!response.ok || !result?.ok) throw Object.assign(new Error(result?.error || 'Không thể lưu giá trị. Vui lòng thử lại.'), {warning: Boolean(result?.warning)});
       setValue(state, result.value);
+      if (result.number) content.querySelector('.adm-edit-summary strong').textContent = result.number;
       state.saved = valueOf(state.input);
       wrapper.querySelector('[data-live-label]').textContent = result.display;
       Object.entries(result.related_values || {}).forEach(([field, value]) => {
@@ -129,10 +130,12 @@ document.addEventListener('DOMContentLoaded', () => {
         related.querySelector('[data-live-label]').textContent = labelOf(relatedState.input);
       });
       message.textContent = ''; endEdit(wrapper); syncGrid(result);
-      window.adminDocumentNotify?.({type: 'success', title: `Đã cập nhật ${entity}`, message: `${entityTitle}: ${content.querySelector('.adm-edit-summary strong').textContent}\n${wrapper.querySelector('label').textContent.replace('*', '').trim()}: ${result.display}`});
+      window.adminDocumentNotify?.({type: 'success', title: `Đã cập nhật ${entity}`, message: `${entityTitle}: ${content.querySelector('.adm-edit-summary strong').textContent}\n${wrapper.querySelector('label').textContent.replace('*', '').trim()}: ${result.display}${result.number ? `\nSố hiệu mới: ${result.number}` : ''}`});
     } catch (failure) {
       message.textContent = ''; alert.textContent = failure.message; alert.hidden = false;
-      error(`${entityTitle}: ${content.querySelector('.adm-edit-summary strong').textContent}\n${wrapper.querySelector('label').textContent.replace('*', '').trim()}: ${failure.message}\nGiá trị đang nhập: ${labelOf(state.input)}`);
+      const detail = `${entityTitle}: ${content.querySelector('.adm-edit-summary strong').textContent}\n${wrapper.querySelector('label').textContent.replace('*', '').trim()}: ${failure.message}\nGiá trị đang nhập: ${labelOf(state.input)}`;
+      if (failure.warning) window.adminDocumentNotify?.({type: 'warning', title: 'Cần kiểm tra lại', message: detail});
+      else error(detail);
     } finally {
       controls.forEach(control => { control.disabled = false; });
       submitting = false;

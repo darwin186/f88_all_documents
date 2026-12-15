@@ -25,6 +25,7 @@ DECISIONS = {"Giữ lỗi": "approved", "Gỡ lỗi": "excluded", "Loại lỗi"
 EXPORT_DECISIONS = {"approved": "Giữ lỗi", "excluded": "Gỡ lỗi", "suspended": "Treo lỗi"}
 SALT = "campaign-team-review-excel-v1"
 MAX_ROWS = 100000
+MAX_BLANK_ROW_RUN = 100
 MAX_FILE_SIZE = 50 * 1024 * 1024
 
 
@@ -140,8 +141,6 @@ def import_workbook(campaign_id, actor, content, progress=None):
     workbook = load_workbook(BytesIO(content), read_only=True, data_only=False)
     try:
         sheet = workbook["Team review"]
-        if sheet.max_row > MAX_ROWS + 1:
-            raise ValueError("File vượt giới hạn 100.000 dòng.")
         rows = sheet.iter_rows(values_only=True)
         headers = list(next(rows, ()))
         normalized_headers = [
@@ -152,9 +151,18 @@ def import_workbook(campaign_id, actor, content, progress=None):
             raise ValueError("Sai template. Hãy tải file từ màn hình Team review.")
         reference_count = len(headers) - 3
         changes, seen = [], set()
+        blank_run = data_rows = 0
         for line, row in enumerate(rows, 2):
             if all(value is None for value in row):
+                # Excel hay kéo định dạng xuống hàng triệu dòng trống; dừng khi hết dữ liệu thật.
+                blank_run += 1
+                if blank_run >= MAX_BLANK_ROW_RUN:
+                    break
                 continue
+            blank_run = 0
+            data_rows += 1
+            if data_rows > MAX_ROWS:
+                raise ValueError("File vượt giới hạn 100.000 dòng.")
             if len(row) != len(headers):
                 raise ValueError(f"Dòng {line}: sai số cột.")
             try:

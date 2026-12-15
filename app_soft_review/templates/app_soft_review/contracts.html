@@ -1,0 +1,6 @@
+{% extends 'app_soft_review/base.html' %}
+{% block workspace %}
+{% if can_manage %}<div class="ui-btn-group"><a class="ui-btn ui-btn-primary" href="{% url 'soft_review:batch_create' %}">Tạo đợt kiểm</a></div>{% endif %}
+{% include 'app_soft_review/filters.html' %}
+{% include 'app_soft_review/contract_table.html' %}
+{% endblock %}

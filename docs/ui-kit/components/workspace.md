@@ -60,7 +60,7 @@ Màn chi tiết dùng `ui-description`. Nội dung duyệt dùng `ui-review-row`
 
 ## Legacy map
 
-Màn cũ ở `app_documents`/`app_document_campaigns` dùng Tailwind/CSS riêng. Chưa migrate trong đợt này; CSS mới chỉ nạp ở app bản mềm.
+Màn cũ ở `app_documents`/`app_document_campaigns` dùng Tailwind/CSS riêng. Chưa migrate trong đợt này; CSS này hiện nạp ở app bản mềm và trang chủ (`templates/home.html`, thêm `static/css/home.css` cho lưới phân hệ).
 
 ## Checklist
 

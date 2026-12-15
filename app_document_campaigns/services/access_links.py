@@ -3,7 +3,7 @@ import secrets
 
 from django.utils import timezone
 
-from app_document_campaigns.models import AreaManagerAccessLink, ShopAccessLink
+from app_document_campaigns.models import AreaManagerAccessLink, ShopAccessLink, ShopAccessLinkToken
 
 
 class AccessLinkError(Exception):
@@ -50,17 +50,24 @@ def issue_shop_access_link(*, campaign, shop, allowed_email, created_by, respons
             "created_by": created_by,
         },
     )
+    # Đổi link = vô hiệu hóa mọi token cũ, kể cả token của email nhắc lại.
+    link.extra_tokens.all().delete()
     return link, raw_token
 
 
+def issue_shop_reminder_token(link):
+    """Cấp token mới cho link hiện có mà không làm hỏng link/token đã gửi trước đó."""
+    raw_token = secrets.token_urlsafe(32)
+    ShopAccessLinkToken.objects.create(link=link, token_digest=token_digest(raw_token))
+    return raw_token
+
+
 def resolve_shop_access_link(raw_token, *, touch=False):
-    try:
-        link = (
-            ShopAccessLink.objects.select_related("campaign", "shop")
-            .get(token_digest=token_digest(raw_token))
-        )
-    except ShopAccessLink.DoesNotExist as exc:
-        raise AccessLinkNotFound("Link PGD không hợp lệ.") from exc
+    digest = token_digest(raw_token)
+    queryset = ShopAccessLink.objects.select_related("campaign", "shop")
+    link = queryset.filter(token_digest=digest).first() or queryset.filter(extra_tokens__token_digest=digest).first()
+    if link is None:
+        raise AccessLinkNotFound("Link PGD không hợp lệ.")
 
     now = timezone.now()
     if link.revoked_at:

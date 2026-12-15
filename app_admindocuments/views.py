@@ -2282,14 +2282,11 @@ def parcel_receipt_list(request):
         dispatches_qs = dispatches_qs.filter(receive_location_id=receive_location_filter)
 
     dispatches_qs = dispatches_qs.distinct()
-    paginator = Paginator(dispatches_qs, 25)
-    page_number = request.GET.get("page", "1")
-    try:
-        dispatches = paginator.page(page_number)
-    except PageNotAnInteger:
-        dispatches = paginator.page(1)
-    except EmptyPage:
-        dispatches = paginator.page(paginator.num_pages)
+    # Danh sách chưa nhận: hiển thị toàn bộ trong một trang (không phân trang)
+    # để nhóm theo người/ngày không bị cắt giữa chừng.
+    total_parcel_count = dispatches_qs.count()
+    paginator = Paginator(dispatches_qs, max(total_parcel_count, 1))
+    dispatches = paginator.page(1)
 
     active_status_map = {
         status.code: status
@@ -2383,6 +2380,7 @@ def parcel_receipt_list(request):
         "selected_unassigned": unassigned_only,
         "split_by_day": split_by_day,
         "grouping_mode": grouping_mode,
+        "total_parcel_count": total_parcel_count,
         "selected_start_date": start_date,
         "selected_end_date": end_date,
         "selected_receive_location": receive_location_filter,
@@ -3287,41 +3285,38 @@ def parcel_batch_confirm(request, token: str):
         token=token,
     )
     parcels = list(batch.parcels.all().order_by("-received_at", "-id"))
+    for parcel in parcels:
+        parcel.is_done = parcel.status_id == "pkg_done"
+
+    def _batch_ctx():
+        return {
+            "batch": batch,
+            "parcels": parcels,
+            "pending_count": sum(1 for p in parcels if not p.is_done),
+        }
+
     if request.method == "POST":
         confirmed = request.POST.get("confirmed") == "1"
         claim_mode = (request.POST.get("claim_mode") or "self").strip()
         actual_receiver_name = (request.POST.get("actual_receiver_name") or "").strip()
         actual_receiver_employee_code = (request.POST.get("actual_receiver_employee_code") or "").strip()
+        selected_ids = {
+            int(raw) for raw in request.POST.getlist("parcel_ids") if raw.isdigit()
+        }
+        targets = [p for p in parcels if not p.is_done and p.id in selected_ids]
         if not confirmed:
             messages.error(request, "Cần xác nhận đã nhận hàng.")
+        elif not targets:
+            messages.error(request, "Cần chọn ít nhất một bưu kiện đã nhận.")
         else:
             if claim_mode == "proxy" and not actual_receiver_name:
                 messages.error(request, "Cần nhập tên người nhận hộ.")
-                return render(
-                    request,
-                    "admindocuments/parcel_batch_confirm.html",
-                    {"batch": batch, "parcels": parcels},
-                )
+                return render(request, "admindocuments/parcel_batch_confirm.html", _batch_ctx())
             if claim_mode != "proxy" and not actual_receiver_name:
                 actual_receiver_name = batch.recipient_name or "Người nhận"
             now = timezone.now()
             with transaction.atomic():
-                batch.status = AdmParcelNotificationBatch.Status.CONFIRMED
-                batch.confirmed_at = now
-                batch.actual_receiver_name = actual_receiver_name
-                batch.actual_receiver_employee_code = actual_receiver_employee_code
-                batch.save(
-                    update_fields=[
-                        "status",
-                        "confirmed_at",
-                        "actual_receiver_name",
-                        "actual_receiver_employee_code",
-                        "updated_at",
-                    ]
-                )
-                for parcel in parcels:
-                    if parcel.status_id == "pkg_done":
-                        continue
+                for parcel in targets:
                     from_status = parcel.status_id
                     parcel.actual_receiver_name = actual_receiver_name
                     parcel.actual_receiver_employee_code = actual_receiver_employee_code
@@ -3350,14 +3345,30 @@ def parcel_batch_confirm(request, token: str):
                             "actual_receiver_name": actual_receiver_name,
                         },
                     )
-                _cancel_batch_reminder(batch)
-            messages.success(request, "Đã xác nhận nhận hàng và hoàn tất các bưu kiện đã chọn.")
+                    parcel.is_done = True
+                if all(p.is_done for p in parcels):
+                    batch.status = AdmParcelNotificationBatch.Status.CONFIRMED
+                    batch.confirmed_at = now
+                    batch.actual_receiver_name = actual_receiver_name
+                    batch.actual_receiver_employee_code = actual_receiver_employee_code
+                    batch.save(
+                        update_fields=[
+                            "status",
+                            "confirmed_at",
+                            "actual_receiver_name",
+                            "actual_receiver_employee_code",
+                            "updated_at",
+                        ]
+                    )
+                    _cancel_batch_reminder(batch)
+            remaining = sum(1 for p in parcels if not p.is_done)
+            messages.success(
+                request,
+                f"Đã xác nhận {len(targets)} bưu kiện."
+                + (f" Còn {remaining} kiện chưa nhận." if remaining else ""),
+            )
             return redirect(request.path)
-    return render(
-        request,
-        "admindocuments/parcel_batch_confirm.html",
-        {"batch": batch, "parcels": parcels},
-    )
+    return render(request, "admindocuments/parcel_batch_confirm.html", _batch_ctx())
 
 
 @login_required
@@ -4838,15 +4849,24 @@ def document_update(request, doc_id: int):
     except Exception:
         pass
 
-    with transaction.atomic():
-        doc.save()
-        if uploaded_file or attachment_link:
-            _create_attachment_version(
-                document=doc,
-                user=request.user,
-                uploaded_file=uploaded_file,
-                link=attachment_link,
-            )
+    try:
+        with transaction.atomic():
+            doc.save()
+            if uploaded_file or attachment_link:
+                _create_attachment_version(
+                    document=doc,
+                    user=request.user,
+                    uploaded_file=uploaded_file,
+                    link=attachment_link,
+                )
+    except IntegrityError:
+        warning = "Số hiệu mới vừa được văn bản khác sử dụng. Hãy tải lại trang rồi thử lại."
+        if ajax:
+            form.add_error("signer_role", warning)
+            return render(request, "admindocuments/includes/document_edit_form.html",
+                          _document_edit_context(AdmAdministrativeDocument.objects.get(pk=doc_id), form), status=422)
+        messages.warning(request, warning)
+        return redirect("admindocuments:admindocuments_detail", doc_id=doc_id)
 
     if ajax:
         messages.success(request, "Đã cập nhật văn bản.")
@@ -4953,6 +4973,8 @@ def document_update_field(request, doc_id: int):
         data["is_reference_document"] = "true"
     form = AdmAdministrativeDocumentEditPopupForm(data, None, instance=doc)
     if not form.is_valid():
+        if form.has_error("signer_role", code="number_conflict"):
+            return JsonResponse({"ok": False, "warning": True, "error": form.errors["signer_role"][0]}, status=409)
         first_error = None
         for field_errors in form.errors.values():
             if field_errors:
@@ -4972,7 +4994,12 @@ def document_update_field(request, doc_id: int):
         setattr(doc, name, form.cleaned_data[name])
     updated_doc = doc
     updated_doc.updated_by = request.user
-    updated_doc.save(update_fields=[*changed_fields, "updated_by", "updated_at"])
+    try:
+        with transaction.atomic():
+            updated_doc.save(update_fields=[*changed_fields, "updated_by", "updated_at"])
+    except IntegrityError:
+        return JsonResponse({"ok": False, "warning": True,
+                             "error": "Số hiệu mới vừa được văn bản khác sử dụng. Hãy tải lại trang rồi thử lại."}, status=409)
 
     def _fmt_date(value):
         return value.strftime("%d/%m/%Y") if value else "-"
@@ -5011,6 +5038,8 @@ def document_update_field(request, doc_id: int):
 
     values = _build_update_form_data(updated_doc)
     payload = {"ok": True, "field": field, "display": display, "value": values[field], "document_id": updated_doc.pk}
+    if field == "signer_role":
+        payload["number"] = updated_doc.document_number_full
     if field == "reference_document":
         payload["related_values"] = {"reference_number": updated_doc.reference_number or "",
                                      "is_reference_document": updated_doc.is_reference_document}

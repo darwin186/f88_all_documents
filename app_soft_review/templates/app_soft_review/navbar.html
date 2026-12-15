@@ -1,0 +1,18 @@
+<header class="ui-module-nav">
+  <div class="ui-module-nav-inner">
+    <div class="ui-module-brand">
+      <a href="{% url 'home' %}" aria-label="Về trang chủ hệ thống F88"><img src="https://f88.vn/images/root/logo-f88-primary.svg" alt="F88"></a>
+      <a class="ui-module-title" href="{% url 'soft_review:contracts' %}">Kiểm chứng từ bản mềm</a>
+    </div>
+    <nav class="ui-module-links" aria-label="Kiểm chứng từ bản mềm">
+      <a class="ui-module-link" href="{% url 'soft_review:contracts' %}" {% if section == 'contracts' %}aria-current="page"{% endif %}>Danh sách hợp đồng</a>
+      <a class="ui-module-link" href="{% url 'soft_review:batches' %}" {% if section == 'batches' %}aria-current="page"{% endif %}>Đợt kiểm & phân công</a>
+      {% if can_manage %}
+      <a class="ui-module-link" href="{% url 'soft_review:imports' %}" {% if section == 'imports' %}aria-current="page"{% endif %}>Nhập dữ liệu</a>
+      <a class="ui-module-link" href="{% url 'soft_review:books' %}" {% if section == 'books' %}aria-current="page"{% endif %}>Book lỗi theo tuần</a>
+      <a class="ui-module-link" href="{% url 'soft_review:catalog' %}" {% if section == 'catalog' %}aria-current="page"{% endif %}>Thiết lập</a>
+      {% endif %}
+    </nav>
+    <div class="ui-module-account">{% include 'components/ui_user_menu.html' %}</div>
+  </div>
+</header>

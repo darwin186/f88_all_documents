@@ -331,7 +331,7 @@
               <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <div class="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-600 shadow-sm">
                   <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                  {{ paginator.count }} bưu kiện chưa nhận
+                  {{ total_parcel_count }} bưu kiện chưa nhận
                 </div>
                 {% if has_admin_docs_access %}
                 <a href="{% url 'admindocuments:parcel_receipt_completed_list' %}" class="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-500 shadow-sm transition hover:border-emerald-200 hover:text-emerald-700">

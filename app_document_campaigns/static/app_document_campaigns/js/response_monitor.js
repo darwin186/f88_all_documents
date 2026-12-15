@@ -91,14 +91,16 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   if (configForm) {
     let activeTemplateField = configForm.elements.body_template;
-    [configForm.elements.subject_template, configForm.elements.body_template, configForm.elements.cc_template, configForm.elements.bcc_template].forEach(field => {
+    [configForm.elements.subject_template, configForm.elements.body_template, configForm.elements.cc_template, configForm.elements.bcc_template, configForm.elements.reminder_subject_template].forEach(field => {
       field?.addEventListener("focus", () => { activeTemplateField = field; });
     });
-    configForm.querySelector("[data-rich-email-editor]")?.addEventListener("focus", () => { activeTemplateField = configForm.elements.body_template; });
+    configForm.querySelectorAll("[data-rich-email-field]").forEach(wrapper => {
+      wrapper.querySelector("[data-rich-email-editor]")?.addEventListener("focus", () => { activeTemplateField = wrapper.querySelector("textarea"); });
+    });
     configForm.querySelectorAll("[data-email-variable]").forEach(button => button.addEventListener("click", () => {
       const field = activeTemplateField || configForm.elements.body_template;
       const token = `{{${button.dataset.emailVariable}}}`;
-      if (field === configForm.elements.body_template && window.campaignRichEmail) {
+      if (field.closest("[data-rich-email-field]") && window.campaignRichEmail) {
         window.campaignRichEmail.insert(field, token);
       } else {
         const start = field.selectionStart ?? field.value.length, end = field.selectionEnd ?? start;
