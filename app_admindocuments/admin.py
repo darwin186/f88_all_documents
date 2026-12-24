@@ -381,3 +381,21 @@ class AdmCourierCompanyAdmin(admin.ModelAdmin):
     list_display = ("name", "contact", "is_active")
     list_filter = ("is_active",)
     search_fields = ("name", "contact")
+
+
+from .models import AdmProduct, AdmProductDocument  # noqa: E402
+
+
+@admin.register(AdmProduct)
+class AdmProductAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "is_active", "updated_at")
+    search_fields = ("code", "name")
+    list_filter = ("is_active",)
+
+
+@admin.register(AdmProductDocument)
+class AdmProductDocumentAdmin(admin.ModelAdmin):
+    list_display = ("number", "title", "kind", "product", "status", "effective_date")
+    search_fields = ("number", "title", "product__code", "printed_code")
+    list_filter = ("kind", "status")
+    raw_id_fields = ("parent", "administrative_document")

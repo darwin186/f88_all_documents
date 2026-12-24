@@ -118,7 +118,7 @@
       }
     });
     root.querySelectorAll('button, a').forEach(button=>{
-      if(button.closest('[data-document-select], [data-filter-select], [data-ui-select], [data-ui-file], [data-ui-upload], [data-ui-combobox], .adm-pagination, [data-filter-chips]') || button.matches('[role=tab],[data-preview-tab],[data-paper-tab]'))return;
+      if(button.closest('[data-document-select], [data-filter-select], [data-ui-select], [data-ui-file], [data-ui-upload], [data-ui-combobox], .adm-pagination, [data-filter-chips], [data-ui-raw]') || button.matches('[role=tab],[data-preview-tab],[data-paper-tab]'))return;
       if(button.tagName==='A'&&!/(?:px-|py-)/.test(button.className))return;
       if(button.closest('ul')&&!button.matches('[type=submit]'))return;
       button.classList.add('ui-btn');
@@ -129,7 +129,7 @@
       else if(/text-red|bg-red/.test(button.className))button.classList.add('ui-btn-danger');
     });
     root.querySelectorAll('section.bg-white, div.bg-white[class*=shadow]').forEach(panel=>{if(!panel.closest('[data-document-select], [data-filter-select]'))panel.classList.add('adm-ui-panel');});
-    root.querySelectorAll('span[class*=rounded][class*=text-]').forEach(badge=>{if(!/(?:w-|h-)/.test(badge.className)&&!badge.closest('[data-filter-chips]'))badge.classList.add('adm-ui-badge');});
+    root.querySelectorAll('span[class*=rounded][class*=text-]').forEach(badge=>{if(!/(?:w-|h-)/.test(badge.className)&&!badge.closest('[data-filter-chips], [data-ui-raw]'))badge.classList.add('adm-ui-badge');});
     root.querySelectorAll('[id*=Modal], [id*=Drawer], [role=dialog]').forEach(dialog=>{
       if(dialog.tagName==='DIALOG'||!dialog.classList.contains('fixed'))return;dialog.classList.add(/Drawer/i.test(dialog.id)?'adm-ui-drawer':'adm-ui-modal');
     });

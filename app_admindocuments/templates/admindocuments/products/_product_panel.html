@@ -1,0 +1,32 @@
+<div class="pp-drop">
+  {% if product.deleted_at %}<p class="pp-drop-note">{% include 'admindocuments/products/_deleted_info.html' with item=product %}</p>{% endif %}
+  {% if product.note %}<p class="pp-help pp-drop-note">{{ product.note }}</p>{% endif %}
+  <div class="pp-drop-body">
+    <section aria-label="Văn bản của {{ product.code }}">
+      {% if tree %}
+      <ol class="pp-tree">
+        {% for doc, depth in tree %}
+        <li class="pp-node" style="--depth: {{ depth }}">
+          {% include 'admindocuments/products/_doc_card.html' %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="pp-empty">Chưa có văn bản.</p>
+      {% endif %}
+
+      {% if shared %}
+      <h2 class="pp-section-title" style="margin-top:22px">Cùng áp dụng từ sản phẩm khác</h2>
+      <ol class="pp-tree">
+        {% for doc in shared %}
+        <li class="pp-node"><article class="pp-doc{% if doc.status == 'expired' %} is-expired{% endif %}">
+          <span class="pp-kind" data-kind="{{ doc.kind }}">{% if doc.kind == 'appendix' %}PL{% elif doc.kind == 'amend' or doc.kind == 'amend_appendix' %}DC{% elif doc.kind == 'reissue' %}L2{% else %}QĐ{% endif %}</span>
+          <div class="pp-doc-main">{% include 'admindocuments/products/_doc_number.html' %}<span class="pp-doc-title">{{ doc.title }}</span>{% include 'admindocuments/products/_doc_origin.html' %}<span class="pp-doc-meta"><span>Thuộc <a href="{% url 'admindocuments:product_detail' doc.product_id %}#doc-{{ doc.pk }}">{{ doc.product }}</a></span></span></div>
+          <div class="pp-doc-side"><span class="pp-pill{% if doc.status == 'expired' %} is-off{% endif %}">{{ doc.get_status_display }}</span></div>
+        </article></li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+    </section>
+  </div>
+</div>

@@ -1,0 +1,42 @@
+<form method="post" action="{% url 'admindocuments:product_list' %}" class="pp-dialog-form" data-pp-product-form data-check-url="{% url 'admindocuments:product_code_check' %}"{% if editing %} data-exclude="{{ editing.pk }}"{% endif %}>
+  {% csrf_token %}
+  {% if editing %}<input type="hidden" name="product_id" value="{{ editing.pk }}">{% endif %}
+  <div class="pp-editor-head">
+    <span class="pp-editor-icon" aria-hidden="true">{% if editing %}<svg viewBox="0 0 20 20"><path d="M12.5 4.5l3 3L7 16H4v-3z"/><path d="M11 6l3 3"/></svg>{% else %}<svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>{% endif %}</span>
+    <div>
+      <h2 id="pp-dialog-title">{% if editing %}Sửa sản phẩm{% else %}Thêm sản phẩm{% endif %}</h2>
+    </div>
+    <button type="button" class="pp-dialog-close" data-pp-dialog-close aria-label="Đóng"><svg class="pp-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+  </div>
+  {% if form.non_field_errors %}<div class="pp-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+  <div class="pp-field{% if form.code.errors %} has-error{% endif %}">
+    <label for="{{ form.code.id_for_label }}">{{ form.code.label }} <span class="pp-req">*</span> <span class="ui-hint" tabindex="0" role="button" aria-label="Quy tắc mã"><span class="ui-hint-icon" aria-hidden="true">i</span><span class="ui-hint-pop" role="tooltip">Mẫu: {{ code_examples }}. Gõ <code>qđ.sp.1</code> hay <code>QD-SP-01</code> đều thành mã chuẩn.</span></span></label>
+    <input type="text" class="pp-mono" name="code" id="{{ form.code.id_for_label }}" value="{{ form.code.value|default:'' }}" maxlength="40" placeholder="VD: QD.SP.26" autocomplete="off" spellcheck="false" required data-pp-code>
+    <div class="pp-code-msg" data-pp-code-msg {% if form.code.errors %}data-tone="bad"{% endif %} aria-live="polite">{% for e in form.code.errors %}{{ e }}{% endfor %}</div>
+  </div>
+
+  <div class="pp-field{% if form.name.errors %} has-error{% endif %}">
+    <label for="{{ form.name.id_for_label }}">{{ form.name.label }} <span class="pp-req">*</span></label>
+    {{ form.name }}
+    <div class="pp-code-msg" data-pp-name-msg {% if form.name.errors %}data-tone="warn"{% endif %} aria-live="polite">{% for e in form.name.errors %}{{ e }}{% endfor %}</div>
+    <label class="pp-check" data-pp-confirm {% if not similar %}hidden{% endif %}>{{ form.confirm_similar }} Vẫn tạo: đây là sản phẩm khác</label>
+  </div>
+
+  <div class="pp-field">
+    <span class="pp-label">Trạng thái</span>
+    <label class="pp-switch" for="{{ form.is_active.id_for_label }}">{{ form.is_active }}<span class="pp-switch-ui" aria-hidden="true"></span><span>Đang sử dụng</span></label>
+  </div>
+
+  <div class="pp-field">
+    <label for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
+    {{ form.note }}
+  </div>
+
+
+  <div class="pp-actions">
+    <button type="submit" class="ui-btn ui-btn-primary">{% if editing %}Lưu thay đổi{% else %}Tạo sản phẩm{% endif %}</button>
+    <button type="button" class="ui-btn ui-btn-ghost" data-pp-dialog-close>Hủy</button>
+    {% if editing %}<button type="button" class="ui-btn ui-btn-ghost pp-delete-btn" data-pp-delete-open>Xóa</button>{% endif %}
+  </div>
+</form>

@@ -18,13 +18,13 @@ class WorkflowHubTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn('next=', response.url)
 
-    def test_admin_and_administrative_staff_can_open_all_four_flows(self):
+    def test_admin_and_administrative_staff_can_open_all_flows(self):
         for user in (self.admin, self.staff):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 response = self.client.get(reverse('admindocuments:workflow_hub'))
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(len(response.context['workflows']), 4)
+                self.assertEqual(len(response.context['workflows']), 5)
                 for workflow in response.context['workflows']:
                     self.assertTrue(workflow['allowed'])
                     self.assertContains(response, f'href="{workflow["create_url"]}"')

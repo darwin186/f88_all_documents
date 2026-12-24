@@ -1,0 +1,2 @@
+{% if doc.file %}<a href="{% url 'admindocuments:product_document_file' doc.pk %}" target="_blank" rel="noopener" title="{{ doc.file_name }}">Mở tệp ↗</a>{% endif %}
+{% if doc.link %}<a href="{{ doc.link }}" target="_blank" rel="noopener noreferrer">Mở đường dẫn ↗</a>{% endif %}

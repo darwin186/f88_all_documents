@@ -1,0 +1,1 @@
+<span class="pp-deleted-info">Đã xóa: {{ item.get_delete_reason_display }}{% if item.delete_note %} – {{ item.delete_note }}{% endif %} · {{ item.deleted_at|date:"d/m/Y H:i" }}{% if item.deleted_by %} · {{ item.deleted_by.username }}{% endif %}</span>

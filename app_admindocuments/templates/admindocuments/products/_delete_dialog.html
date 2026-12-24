@@ -1,0 +1,16 @@
+<dialog class="pp-dialog" data-pp-delete-dialog aria-labelledby="pp-delete-title">
+  <form method="post" action="{{ action }}" class="pp-dialog-form" data-pp-delete-form>
+    {% csrf_token %}
+    <h2 id="pp-delete-title" class="pp-delete-title">Xóa {{ label }}?</h2>
+    <p class="pp-help">{% if delete_count %}{{ delete_count }} văn bản kèm theo cũng bị xóa. {% endif %}Có thể khôi phục lại.</p>
+    <fieldset class="pp-reasons">
+      <legend class="pp-label">Lý do xóa <span class="pp-req">*</span></legend>
+      {% for code, text in delete_reasons %}<label><input type="radio" name="reason" value="{{ code }}" required> {{ text }}</label>{% endfor %}
+    </fieldset>
+    <div class="pp-field"><label for="pp-delete-note">Ghi chú <span class="pp-req" data-pp-note-req hidden>*</span></label><textarea id="pp-delete-note" name="note" rows="2" maxlength="500"></textarea></div>
+    <div class="pp-actions">
+      <button type="submit" class="ui-btn ui-btn-danger">Xóa</button>
+      <button type="button" class="ui-btn ui-btn-ghost" data-pp-delete-close>Hủy</button>
+    </div>
+  </form>
+</dialog>

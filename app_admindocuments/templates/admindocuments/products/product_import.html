@@ -1,0 +1,82 @@
+{% extends 'app_documents/base_app_documents_v2.html' %}
+{% load static %}
+{% block title %}Nhập danh mục sản phẩm · Văn bản phát triển sản phẩm{% endblock %}
+{% block top_nav %}{% include 'app_documents/components/top_nav_v2.html' with admin_docs_nav=True %}{% endblock %}
+{% block main_extra_class %}adm-main{% endblock %}
+{% block extra_head %}{% include 'admindocuments/products/_head.html' %}
+<script src="{% static 'admindocuments/js/product_import.js' %}?v=20261223-3" defer></script>{% endblock %}
+{% block content %}
+{% include 'admindocuments/includes/notifications.html' %}
+<div class="pp pp-wide" data-pi
+     data-parse-url="{% url 'admindocuments:product_import_parse' %}"
+     data-validate-url="{% url 'admindocuments:product_import_validate' %}"
+     data-commit-url="{% url 'admindocuments:product_import_commit' %}"
+     data-max-rows="{{ max_rows }}">
+  {% csrf_token %}
+  <nav class="pp-crumb" aria-label="Đường dẫn"><a href="{% url 'admindocuments:product_list' %}">Danh mục mã sản phẩm</a><span>›</span><span>Nhập từ Excel</span></nav>
+  <header class="pp-head">
+    <div>
+      <h1>Nhập danh mục sản phẩm {% include 'admindocuments/products/_hint.html' with text='Tải file hoặc dán bảng từ Excel. Hệ thống kiểm tra từng dòng; chỉ lưu khi bấm Lưu và không còn lỗi.' %}</h1>
+    </div>
+    <div class="pp-head-actions">
+      <a class="ui-btn ui-btn-secondary" href="{% url 'admindocuments:product_import_template' %}">Tải file mẫu (.xlsx)</a>
+    </div>
+  </header>
+
+  <section class="pp-panel pi-source">
+    <label class="pi-drop" data-pi-drop>
+      <input type="file" accept=".xlsx,.xlsm,.csv" data-pi-file hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <span><strong>Kéo thả hoặc <u>chọn file</u></strong><small>.xlsx / .csv · tối đa {{ max_rows }} dòng</small></span>
+    </label>
+    <div class="pi-or"><span>hoặc</span></div>
+    <div class="pi-paste-hint">
+      <strong>Dán từ Excel <span class="ui-hint" tabindex="0" role="button" aria-label="Cách dán"><span class="ui-hint-icon" aria-hidden="true">i</span><span class="ui-hint-pop" role="tooltip">Copy các ô trong Excel, bấm vào ô đầu bảng dưới rồi Ctrl+V.<br>Thứ tự cột: {% for c in columns %}{{ c.label }}{% if not forloop.last %} · {% endif %}{% endfor %}.<br>Mẫu mã: {{ code_examples }}.</span></span></strong>
+      <small class="pp-help">Ctrl+V vào bảng bên dưới</small>
+    </div>
+  </section>
+
+  <div data-pi-alerts aria-live="polite"></div>
+
+  <section class="pp-panel pi-review" aria-label="Xem lại dữ liệu">
+    <div class="pi-toolbar">
+      <div class="pp-filter" role="group" aria-label="Lọc dòng">
+        <button type="button" class="is-on" data-pi-filter="all">Tất cả <b data-pi-count="total">0</b></button>
+        <button type="button" data-pi-filter="ok">Hợp lệ <b data-pi-count="ok">0</b></button>
+        <button type="button" data-pi-filter="warn">Cảnh báo <b data-pi-count="warn">0</b></button>
+        <button type="button" data-pi-filter="error">Lỗi <b data-pi-count="error">0</b></button>
+      </div>
+      <span class="pi-busy" data-pi-busy hidden>Đang kiểm tra…</span>
+      <div class="pi-toolbar-actions">
+        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" data-pi-add>＋ Thêm dòng</button>
+        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" data-pi-clear>Xoá tất cả</button>
+      </div>
+    </div>
+    <div class="pi-scroll">
+      <table class="pi-grid">
+        <thead>
+          <tr>
+            <th class="pi-num">#</th>
+            {% for c in columns %}<th class="pi-col-{{ c.key }}">{{ c.label }}{% if c.required %} <span class="pp-req">*</span>{% endif %}</th>{% endfor %}
+            <th class="pi-col-result">Kiểm tra</th>
+            <th class="pi-del" aria-label="Xoá dòng"></th>
+          </tr>
+        </thead>
+        <tbody data-pi-body></tbody>
+      </table>
+    </div>
+    <p class="pp-empty" data-pi-empty>Chưa có dữ liệu.</p>
+  </section>
+
+  <div class="pi-footer">
+    <label class="pp-check" data-pi-ack-wrap hidden><input type="checkbox" data-pi-ack> <span>Đã xem <b data-pi-ack-count>0</b> cảnh báo, vẫn lưu</span></label>
+    <p class="pi-footer-msg" data-pi-footer-msg aria-live="polite"></p>
+    <div class="pp-actions" style="margin:0 0 0 auto">
+      <a class="ui-btn ui-btn-ghost" href="{% url 'admindocuments:product_list' %}">Hủy</a>
+      <button type="button" class="ui-btn ui-btn-primary" data-pi-commit disabled>Lưu vào danh mục</button>
+    </div>
+  </div>
+</div>
+<datalist id="pi-status-options"><option value="Đang dùng"><option value="Ngừng dùng"></datalist>
+{{ columns|json_script:"pi-columns" }}
+{% endblock %}

@@ -1,0 +1,25 @@
+<article class="pp-doc{% if doc.status == 'expired' %} is-expired{% endif %}{% if doc.deleted_at %} is-deleted{% endif %}" id="doc-{{ doc.pk }}">
+  <span class="pp-kind" data-kind="{{ doc.kind }}" title="{{ doc.get_kind_display }}">{% if doc.kind == 'appendix' %}PL{% elif doc.kind == 'amend' or doc.kind == 'amend_appendix' %}DC{% elif doc.kind == 'reissue' %}L2{% else %}QĐ{% endif %}</span>
+  <div class="pp-doc-main">
+    {% include 'admindocuments/products/_doc_number.html' %}
+    <span class="pp-doc-title">{{ doc.title }}</span>
+    {% include 'admindocuments/products/_doc_origin.html' %}
+    {% if doc.deleted_at %}{% include 'admindocuments/products/_deleted_info.html' with item=doc %}{% endif %}
+    <span class="pp-doc-meta">
+      <span>{{ doc.get_kind_display }}</span>
+      {% if doc.effective_date %}<span>Hiệu lực {{ doc.effective_date|date:"d/m/Y" }}{% if doc.expiry_date %} → {{ doc.expiry_date|date:"d/m/Y" }}{% endif %}</span>{% endif %}
+      {% for p in doc.extra_products.all %}{% if forloop.first %}<span>Cùng áp dụng:{% endif %} <a href="{% url 'admindocuments:product_detail' p.pk %}">{{ p.code }}</a>{% if forloop.last %}</span>{% endif %}{% endfor %}
+      {% include 'admindocuments/products/_doc_links.html' %}
+    </span>
+  </div>
+  <div class="pp-doc-side">
+    {% if doc.deleted_at %}
+    <span class="pp-pill is-off">Đã xóa</span>
+    {% if doc.can_restore %}<form method="post" action="{% url 'admindocuments:product_document_restore' doc.pk %}{% if doc_view %}?view=documents{% endif %}">{% csrf_token %}<button class="ui-btn ui-btn-ghost ui-btn-sm">Khôi phục</button></form>{% endif %}
+    {% else %}
+    <span class="pp-pill{% if doc.status == 'expired' %} is-off{% endif %}">{{ doc.get_status_display }}</span>
+    {% if doc.kind == 'appendix' and not doc.product.deleted_at %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'admindocuments:product_document_create' %}?product={{ doc.product_id }}&kind=amend_appendix&parent={{ doc.pk }}{% if doc_view %}&view=documents{% endif %}" title="Điều chỉnh phụ lục này">＋ DC</a>{% endif %}
+    <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'admindocuments:product_document_edit' doc.pk %}{% if doc_view %}?view=documents{% endif %}">Sửa</a>
+    {% endif %}
+  </div>
+</article>

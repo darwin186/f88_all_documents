@@ -733,6 +733,46 @@ class AdmIncomingDispatchTests(TestCase):
         self.assertIn("/admindocuments/pb/", card["buttons"][0]["payload"])
         mocked_apply_async.assert_called_once()
 
+    def test_recipient_grouping_merges_same_person_across_directory_imports(self):
+        from app_admindocuments.views import _build_parcel_recipient_groups, _parcel_is_unassigned
+
+        old_batch = AdmParcelRecipientImportBatch.objects.create(
+            original_name="recipient_old.xlsx",
+            file=SimpleUploadedFile("recipient_old.xlsx", b"old-batch"),
+            is_current=False,
+            imported_by=self.admin_user,
+        )
+        old_entry = AdmParcelRecipientCatalog.objects.create(
+            import_batch=old_batch,
+            row_number=2,
+            gapo_user_id="10001",
+            employee_code="E001",
+            full_name="Nhan Vien",
+            department_name="Hanh chinh nhan su",
+            is_active_member=True,
+        )
+        parcels = [
+            AdmParcelReceipt.objects.create(
+                received_by=self.vanthu_user,
+                recipient_department="Hanh chinh nhan su",
+                recipient_directory=entry,
+                recipient_name="Nhan Vien",
+                recipient_employee_code="E001",
+                recipient_gapo_user_id="10001",
+                receiving_company=self.company_f88,
+                status=self.dispatch_status,
+                created_by=self.vanthu_user,
+            )
+            for entry in (old_entry, self.recipient_entry)
+        ]
+        for parcel in parcels:
+            parcel.is_unassigned = _parcel_is_unassigned(parcel)
+
+        groups = _build_parcel_recipient_groups(parcels, split_by_day=False)
+
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]["count"], 2)
+
     @patch("app_admindocuments.views.send_via_gapo")
     @patch("app_admindocuments.views.send_gapo_scheduled_message.apply_async")
     def test_group_notification_action_splits_selected_parcels_by_recipient(self, mocked_apply_async, mocked_send_via_gapo):
@@ -1852,3 +1892,46 @@ class AdmIncomingDispatchTests(TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["phone_number"], "849*****000")
         self.assertNotEqual(results[0]["phone_number"], "84900000000")
+
+
+class ParcelAutoNotifySettingsPopupTests(TestCase):
+    """Cấu hình nhắc nhận sửa trong pop-up ở danh sách chưa nhận."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(username="notify-admin", password="secret", email="")
+        self.client.login(username="notify-admin", password="secret")
+        self.url = reverse("admindocuments:parcel_auto_notify_settings")
+        self.list_url = reverse("admindocuments:parcel_receipt_list")
+
+    def _post(self, **overrides):
+        data = {"name": "Nhắc lại bưu kiện", "reminder_send_times": "09:00, 14:30", "skip_weekends": "on", "is_active": "on"}
+        data.update(overrides)
+        return self.client.post(self.url, data)
+
+    def test_get_redirects_to_list_with_popup_open(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f"{self.list_url}?pane=list&settings=notify", fetch_redirect_response=False)
+
+    def test_valid_post_saves_and_returns_to_next_without_popup_flag(self):
+        from .models import AdmParcelAutoNotifySetting
+
+        response = self._post(next=f"{self.list_url}?pane=list&split_by_day=0&settings=notify")
+
+        self.assertRedirects(response, f"{self.list_url}?pane=list&split_by_day=0", fetch_redirect_response=False)
+        setting = AdmParcelAutoNotifySetting.objects.get(code="default")
+        self.assertEqual(setting.reminder_send_times_display, "09:00, 14:30")
+        self.assertEqual(setting.updated_by, self.admin)
+
+    def test_external_next_is_ignored(self):
+        response = self._post(next="//evil.example.com/steal")
+        self.assertRedirects(response, self.list_url, fetch_redirect_response=False)
+
+    def test_invalid_post_reopens_popup_on_next(self):
+        response = self._post(reminder_send_times="25:99", next=f"{self.list_url}?pane=list")
+        self.assertRedirects(response, f"{self.list_url}?pane=list&settings=notify", fetch_redirect_response=False)
+
+    def test_list_renders_popup_for_admin(self):
+        response = self.client.get(self.list_url, {"pane": "list", "settings": "notify"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="parcel-notify-settings-title"')
+        self.assertContains(response, "openNotifySettings: true")

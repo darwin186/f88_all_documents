@@ -1,0 +1,4 @@
+<nav class="pp-view" aria-label="Chiều xem">
+  <a href="{% url 'admindocuments:product_list' %}"{% if not doc_view %} aria-current="page"{% endif %}>Theo sản phẩm</a>
+  <a href="{% url 'admindocuments:product_list' %}?view=documents"{% if doc_view %} aria-current="page"{% endif %}>Theo văn bản</a>
+</nav>

@@ -1,68 +1,142 @@
-<div data-recipient-group="{{ group.key }}" class="parcel-panel block w-full overflow-hidden rounded-[28px] border border-white/70 p-4 transition hover:-translate-y-0.5 hover:shadow-[0_22px_42px_rgba(15,23,42,0.1)]">
+{# Thẻ nhóm dạng accordion: header 1 dòng (ô nhận diện · tên + phụ đề · chip trạng thái · số kiện · mũi tên). #}
+<div data-recipient-group="{{ group.key }}"
+     data-ui-raw
+     class="parcel-group overflow-hidden rounded-[22px] border bg-white transition"
+     :class="openRecipientKey === '{{ group.key }}' ? 'border-emerald-300 shadow-[0_18px_40px_rgba(15,23,42,0.08)]' : 'border-slate-200 hover:border-slate-300 hover:shadow-[0_10px_24px_rgba(15,23,42,0.06)]'">
   <button type="button"
           @click="toggleRecipient('{{ group.key }}')"
-          class="group block w-full text-left">
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0 flex-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="text-[12px] font-bold leading-5 text-slate-900">{{ group.recipient_label }}</div>
-          {% if group.has_unassigned %}
-          <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[8px] font-semibold text-amber-700">
-            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-            Chưa xác định
-          </span>
-          {% endif %}
-        </div>
-        <div class="mt-2 flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-2 py-0.5 text-[8px] font-semibold text-slate-600">
-            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-            {{ group.count }} kiện chưa nhận
-          </span>
-        </div>
-      </div>
-      <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-5 w-5 shrink-0 text-slate-300 transition duration-200 group-hover:text-slate-500" :class="openRecipientKey === '{{ group.key }}' ? 'rotate-90 text-slate-500' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m9 6 6 6-6 6"/>
-      </svg>
-    </div>
-  </button>
-
-  <div x-cloak x-show="openRecipientKey === '{{ group.key }}'" x-transition.opacity.duration.150ms class="mt-4 space-y-3 border-t border-slate-200/80 pt-4">
-    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-      <button type="button"
-              @click.stop="toggleRecipientSelection({{ group.parcel_ids }})"
-              class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-600">
-        <span x-show="selectedCountFor({{ group.parcel_ids }}) < {{ group.count }}">Chọn tất cả</span>
-        <span x-show="selectedCountFor({{ group.parcel_ids }}) === {{ group.count }}">Bỏ chọn</span>
-      </button>
-      <div class="rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-700"
-           x-text="selectedCountFor({{ group.parcel_ids }}) + '/{{ group.count }} đã chọn'"></div>
-      <form method="post"
-            action="{% url 'admindocuments:parcel_receipt_send_group_notification' %}"
-            @click.stop
-            @submit="startSubmittingAction('{{ group.key }}', 'notify')"
-            class="col-span-2 sm:col-span-1">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <input type="hidden" name="selected_parcels" :value="selectedIdsFor({{ group.parcel_ids }}, {{ group.notifiable_parcel_ids }})">
-        <button type="submit"
-                class="w-full rounded-full bg-slate-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
-                :disabled="selectedCountFor({{ group.parcel_ids }}, {{ group.notifiable_parcel_ids }}) === 0 || isSubmittingAction('{{ group.key }}', 'notify')">
-          <span x-show="!isSubmittingAction('{{ group.key }}', 'notify')">
-            {% if group.notification_send_count %}Gửi lại thông báo{% else %}Gửi thông báo{% endif %}
-          </span>
-          <span x-cloak x-show="isSubmittingAction('{{ group.key }}', 'notify')">Đang gửi...</span>
-        </button>
-      </form>
-      {% if group.latest_confirm_url and group.latest_confirm_qr_svg_url %}
-      <button type="button"
-              @click.stop="openQrModal('{{ group.latest_confirm_url|escapejs }}', '{{ group.latest_confirm_qr_svg_url|escapejs }}', '{{ group.recipient_label|escapejs }}')"
-              class="col-span-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-700 sm:col-span-1">
-        QR xác nhận
-      </button>
+          :aria-expanded="openRecipientKey === '{{ group.key }}' ? 'true' : 'false'"
+          class="group flex w-full items-center gap-3 px-4 py-3 text-left transition"
+          :class="openRecipientKey === '{{ group.key }}' ? 'bg-emerald-50/40' : ''">
+    {% if group.grouping_mode == "day" %}
+    <div class="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl {% if group.day_relative_label == 'Hôm nay' %}bg-emerald-600 text-white{% else %}bg-slate-100 text-slate-700{% endif %}">
+      {% if group.received_day %}
+      <span class="text-[15px] font-bold leading-none">{{ group.received_day|date:"d" }}</span>
+      <span class="mt-0.5 text-[8px] font-semibold uppercase leading-none opacity-80">Th{{ group.received_day|date:"n" }}</span>
+      {% else %}
+      <span class="text-[13px] font-bold leading-none">?</span>
       {% endif %}
     </div>
-    {% for doc in group.parcels %}
-    {% include "admindocuments/includes/parcel_receipt_list_item.html" with doc=doc grouping_mode=grouping_mode %}
-    {% endfor %}
+    {% else %}
+    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl {% if group.has_unassigned %}bg-amber-50 text-amber-600{% else %}bg-emerald-50 text-emerald-700{% endif %}">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.1a7.5 7.5 0 0 1 15 0A17.9 17.9 0 0 1 12 21.75c-2.68 0-5.22-.58-7.5-1.65Z"/>
+      </svg>
+    </div>
+    {% endif %}
+
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {% if group.grouping_mode == "day" %}
+        <span class="text-[13px] font-bold leading-5 text-slate-900">
+          {% if group.received_day %}{{ group.weekday_label }}, {{ group.received_day|date:"d/m/Y" }}{% else %}Chưa rõ ngày nhận{% endif %}
+        </span>
+        {% if group.day_relative_label %}
+        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">{{ group.day_relative_label }}</span>
+        {% endif %}
+        {% else %}
+        <span class="parcel-safe-text text-[13px] font-bold leading-5 text-slate-900">{{ group.recipient_name }}</span>
+        {% if group.employee_code %}
+        <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600" style="font-family: var(--ui-font-code)">{{ group.employee_code }}</span>
+        {% endif %}
+        {% endif %}
+        {% if group.has_unassigned and group.grouping_mode == "day" %}
+        <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-semibold text-amber-700">
+          <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+          Chưa xác định người nhận
+        </span>
+        {% endif %}
+      </div>
+      <div class="parcel-line-clamp-1 mt-0.5 text-[10px] leading-4 text-slate-500">
+        {% if group.grouping_mode == "day" %}
+        {{ group.recipient_count }} người nhận
+        {% elif group.has_unassigned %}
+        Cần gán người nhận trước khi gửi thông báo
+        {% else %}
+        {{ group.department }}
+        {% endif %}
+      </div>
+      <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+        {% if group.pending_notify_count %}
+        <span class="parcel-status-pill inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold" data-tone="received">
+          <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ group.pending_notify_count }} chưa thông báo
+        </span>
+        {% endif %}
+        {% if group.notified_count %}
+        <span class="parcel-status-pill inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold" data-tone="notified">
+          <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ group.notified_count }} đã thông báo
+        </span>
+        {% endif %}
+        {% if group.grouping_mode != "day" and group.oldest_received_at %}
+          {% if group.waiting_days >= 3 %}
+          <span class="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-semibold text-rose-700" title="Kiện cũ nhất nhận lúc {{ group.oldest_received_at|date:'d/m/Y H:i' }}">Chờ {{ group.waiting_days }} ngày</span>
+          {% elif group.waiting_days >= 1 %}
+          <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600" title="Kiện cũ nhất nhận lúc {{ group.oldest_received_at|date:'d/m/Y H:i' }}">Chờ {{ group.waiting_days }} ngày</span>
+          {% else %}
+          <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">Nhận hôm nay</span>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="flex shrink-0 flex-col items-end leading-none">
+      <span class="text-[20px] font-bold text-slate-900">{{ group.count }}</span>
+      <span class="mt-0.5 text-[9px] font-semibold text-slate-500">kiện</span>
+    </div>
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 text-slate-400 transition duration-200 group-hover:text-slate-600" :class="openRecipientKey === '{{ group.key }}' ? 'rotate-180 text-slate-600' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/>
+    </svg>
+  </button>
+
+  <div x-cloak x-show="openRecipientKey === '{{ group.key }}'" x-transition.opacity.duration.150ms class="border-t border-slate-100 bg-slate-50/60 px-3 pb-3 pt-2 sm:px-4">
+    {# Thanh thao tác nhóm: chọn tất cả (kèm đếm) bên trái, QR + Gửi thông báo bên phải #}
+    <div class="flex flex-wrap items-center gap-2 pb-2">
+      <button type="button"
+              @click.stop="toggleRecipientSelection({{ group.parcel_ids }})"
+              class="inline-flex h-8 items-center gap-2 rounded-lg px-2 text-[11px] font-semibold text-slate-600 transition hover:bg-white">
+        <span class="flex h-4 w-4 items-center justify-center rounded border transition"
+              :class="selectedCountFor({{ group.parcel_ids }}) === {{ group.count }} ? 'border-emerald-600 bg-emerald-600 text-white' : (selectedCountFor({{ group.parcel_ids }}) > 0 ? 'border-emerald-600 bg-emerald-50 text-emerald-600' : 'border-slate-300 bg-white text-transparent')">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path x-show="selectedCountFor({{ group.parcel_ids }}) === {{ group.count }}" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="m5 13 4 4L19 7"/>
+            <path x-show="selectedCountFor({{ group.parcel_ids }}) > 0 && selectedCountFor({{ group.parcel_ids }}) < {{ group.count }}" stroke-linecap="round" stroke-width="3" d="M6 12h12"/>
+          </svg>
+        </span>
+        <span>Chọn tất cả</span>
+        <span class="font-medium text-slate-400" x-text="selectedCountFor({{ group.parcel_ids }}) + '/{{ group.count }}'"></span>
+      </button>
+      <div class="ml-auto flex items-center gap-2">
+        {% if group.latest_confirm_url and group.latest_confirm_qr_svg_url %}
+        <button type="button"
+                @click.stop="openQrModal('{{ group.latest_confirm_url|escapejs }}', '{{ group.latest_confirm_qr_svg_url|escapejs }}', '{{ group.recipient_label|escapejs }}')"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h2v2h-2v-2Zm4 0h2v2h-2v-2Zm-4 4h2v2h-2v-2Zm4 0h2v2h-2v-2Z"/></svg>
+          QR xác nhận
+        </button>
+        {% endif %}
+        <form method="post"
+              action="{% url 'admindocuments:parcel_receipt_send_group_notification' %}"
+              @click.stop
+              @submit="startSubmittingAction('{{ group.key }}', 'notify')">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <input type="hidden" name="selected_parcels" :value="selectedIdsFor({{ group.parcel_ids }}, {{ group.notifiable_parcel_ids }})">
+          <button type="submit"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                  :disabled="selectedCountFor({{ group.parcel_ids }}, {{ group.notifiable_parcel_ids }}) === 0 || isSubmittingAction('{{ group.key }}', 'notify')"
+                  :title="selectedCountFor({{ group.parcel_ids }}, {{ group.notifiable_parcel_ids }}) === 0 ? 'Chọn kiện để gửi thông báo' : ''">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 12 3.27 3.13A59.8 59.8 0 0 1 21.49 12 59.8 59.8 0 0 1 3.27 20.88L6 12Zm0 0h7.5"/></svg>
+            <span x-show="!isSubmittingAction('{{ group.key }}', 'notify')">
+              {% if group.notification_send_count %}Gửi lại thông báo{% else %}Gửi thông báo{% endif %}
+            </span>
+            <span x-cloak x-show="isSubmittingAction('{{ group.key }}', 'notify')">Đang gửi...</span>
+          </button>
+        </form>
+      </div>
+    </div>
+    <div class="space-y-1.5">
+      {% for doc in group.parcels %}
+      {% include "admindocuments/includes/parcel_receipt_list_item.html" with doc=doc grouping_mode=grouping_mode %}
+      {% endfor %}
+    </div>
   </div>
 </div>

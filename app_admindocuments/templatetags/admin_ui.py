@@ -52,6 +52,8 @@ def admin_nav_state(context):
         active = "management"
     elif route == "workflow_hub":
         active = "workflows"
+    elif route.startswith("product_"):
+        active = "product"
     else:
         active = "document"
     can_manage = context.get("has_admin_docs_access")

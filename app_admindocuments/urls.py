@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.generic.base import RedirectView
 
-from . import views
+from . import product_views, views
 
 app_name = "admindocuments"
 
@@ -127,6 +127,23 @@ urlpatterns = [
         name="parcel_receipt_proxy_claim",
     ),
     path("master-data/", views.master_data, name="master_data"),
+    path("products/", product_views.product_list, name="product_list"),
+    path("products/import/", product_views.product_import, name="product_import"),
+    path("products/import/template/", product_views.product_import_template, name="product_import_template"),
+    path("products/import/parse/", product_views.product_import_parse, name="product_import_parse"),
+    path("products/import/validate/", product_views.product_import_validate, name="product_import_validate"),
+    path("products/import/commit/", product_views.product_import_commit, name="product_import_commit"),
+    path("products/check-code/", product_views.product_code_check, name="product_code_check"),
+    path("products/next-number/", product_views.product_next_number, name="product_next_number"),
+    path("products/<int:product_id>/", product_views.product_detail, name="product_detail"),
+    path("products/<int:product_id>/delete/", product_views.product_trash, name="product_delete"),
+    path("products/<int:product_id>/restore/", product_views.product_restore, name="product_restore"),
+    path("products/documents/<int:doc_id>/delete/", product_views.product_trash, name="product_document_delete"),
+    path("products/documents/<int:doc_id>/restore/", product_views.product_restore, name="product_document_restore"),
+    path("products/documents/new/", product_views.product_document_form, name="product_document_create"),
+    path("products/documents/<int:doc_id>/file/", product_views.product_document_file, name="product_document_file"),
+    path("products/documents/<int:doc_id>/file/<int:version_id>/", product_views.product_document_file, name="product_document_file_version"),
+    path("products/documents/<int:doc_id>/", product_views.product_document_form, name="product_document_edit"),
     path("documents/", views.document_list, name="admindocuments_list"),
     path("documents/export/", views.document_list_export, name="admindocuments_list_export"),
     path("documents/new/", views.document_create, name="admindocuments_create"),

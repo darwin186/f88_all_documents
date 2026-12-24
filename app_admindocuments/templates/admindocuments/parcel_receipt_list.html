@@ -109,9 +109,44 @@
     }
   }
 
+  /* Bộ lọc danh sách chưa nhận: bỏ khung adm-ui-filter (đã nằm trong panel), footer chip gọn. */
+  .parcel-filter.adm-ui-filter {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .parcel-filter .adm-filter-footer {
+    margin-top: 10px;
+    padding-top: 0;
+    border-top: 0;
+    justify-content: space-between;
+  }
+
+  .parcel-filter .adm-filter-chips {
+    margin: 0;
+  }
+
+  /* Bộ lọc đóng: ẩn nút Áp dụng/Xóa (Enter để tìm, × trên chip để bỏ lọc); không có chip thì ẩn cả footer. */
+  .parcel-filter:not([data-filters-open='true']) .adm-filter-footer .adm-actions {
+    display: none;
+  }
+
+  .parcel-filter:not([data-filters-open='true']) .adm-filter-footer:has(> [data-filter-chips][hidden]) {
+    display: none;
+  }
+
   .parcel-safe-text {
     overflow-wrap: anywhere;
     word-break: break-word;
+  }
+
+  .parcel-line-clamp-1 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
   }
 
   .parcel-line-clamp-2 {
@@ -142,6 +177,7 @@
     openDispatchId: '{{ selected_dispatch.id|default:''|escapejs }}' || '{{ highlight_dispatch_id|default:''|escapejs }}' || null,
     hasSelectedDispatch: '{{ selected_dispatch|yesno:'1,0' }}' === '1',
     itemPartialUrlTemplate: `{% url 'admindocuments:parcel_receipt_item_partial' 0 %}`,
+    openNotifySettings: {% if open_auto_notify_settings and auto_notify_form %}true{% else %}false{% endif %},
     emptyStateHtml: `<div class='parcel-panel rounded-[28px] border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500'>Chưa có bưu kiện nào trong danh sách chưa nhận.</div>`
   })">
   <div class="parcel-shell min-h-[calc(100vh-4rem)] rounded-[32px] border border-white/70 p-4 sm:p-6 xl:p-8">
@@ -322,73 +358,86 @@
         </div>
 
         <div id="parcel-list-pane" x-cloak x-show="showPane('list')" x-transition.opacity.duration.150ms class="min-w-0 space-y-4" tabindex="-1">
-          <div class="parcel-panel rounded-[28px] border border-white/70 p-5 sm:p-6">
-            <div class="flex flex-col gap-3">
-              <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-600">Chưa nhận</p>
-                <h2 class="parcel-title mt-2 text-[20px] font-bold text-slate-900 sm:text-[22px]">Danh sách chưa nhận</h2>
-              </div>
-              <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                <div class="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-600 shadow-sm">
-                  <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                  {{ total_parcel_count }} bưu kiện chưa nhận
-                </div>
-                {% if has_admin_docs_access %}
-                <a href="{% url 'admindocuments:parcel_receipt_completed_list' %}" class="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-500 shadow-sm transition hover:border-emerald-200 hover:text-emerald-700">
-                  <span class="h-2 w-2 rounded-full bg-slate-500"></span>
-                  Xem dữ liệu đã nhận
-                </a>
+          <div class="parcel-panel rounded-[24px] border border-white/70 p-4 sm:p-5">
+            {# Dòng tiêu đề: tên danh sách + số kiện, liên kết phụ thu nhỏ bên phải #}
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-2" data-ui-raw>
+              <h2 class="text-[16px] font-bold leading-6 text-slate-900">Danh sách chưa nhận</h2>
+              <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700" title="{{ total_parcel_count }} bưu kiện chưa nhận">{{ total_parcel_count }}</span>
+              <div class="ml-auto flex flex-wrap items-center gap-1 text-[10px] font-semibold text-slate-500">
+                {% if auto_notify_form %}
+                <button type="button" @click="notifySettingsOpen = true" title="Cấu hình nhắc nhận"
+                        class="inline-flex items-center gap-1 rounded-lg px-2 py-1 transition hover:bg-slate-100 hover:text-slate-700">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l4 2m6-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"/></svg>
+                  {% if auto_notify_setting %}Nhắc {{ auto_notify_setting.reminder_send_times_display }}{% if auto_notify_setting.skip_weekends %} · bỏ T7, CN{% endif %}{% else %}Nhắc lại: đang tắt{% endif %}
+                </button>
+                {% elif auto_notify_setting %}
+                <span class="inline-flex items-center gap-1 px-2 py-1">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l4 2m6-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"/></svg>
+                  Nhắc {{ auto_notify_setting.reminder_send_times_display }}{% if auto_notify_setting.skip_weekends %} · bỏ T7, CN{% endif %}
+                </span>
                 {% endif %}
-                {% if auto_notify_setting %}
-                  {% if has_admin_docs_access %}
-                  <a href="{% url 'admindocuments:parcel_auto_notify_settings' %}" class="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-500 shadow-sm transition hover:border-emerald-200 hover:text-emerald-700">
-                    <span class="h-2 w-2 rounded-full bg-sky-500"></span>
-                    Nhắc lại lúc {{ auto_notify_setting.reminder_send_times_display }}{% if auto_notify_setting.skip_weekends %} · bỏ T7, CN{% endif %}
-                  </a>
-                  {% else %}
-                  <div class="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-500 shadow-sm">
-                    <span class="h-2 w-2 rounded-full bg-sky-500"></span>
-                    Nhắc lại lúc {{ auto_notify_setting.reminder_send_times_display }}{% if auto_notify_setting.skip_weekends %} · bỏ T7, CN{% endif %}
-                  </div>
-                  {% endif %}
+                {% if has_admin_docs_access %}
+                <a href="{% url 'admindocuments:parcel_receipt_completed_list' %}"
+                   class="inline-flex items-center gap-1 rounded-lg px-2 py-1 transition hover:bg-slate-100 hover:text-slate-700">
+                  Đã nhận
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 6 6 6-6 6"/></svg>
+                </a>
                 {% endif %}
               </div>
             </div>
 
-            <form method="get" class="mt-5 space-y-3">
+            {# Thanh công cụ 1 dòng: chế độ nhóm · ô tìm kiếm · nút Bộ lọc. Footer chip/nút do admin_ui.js gắn vào cuối form. #}
+            <form method="get" class="parcel-filter mt-3" data-ui-raw
+                  x-data="{ filtersOpen: false }"
+                  :data-filters-open="filtersOpen ? 'true' : 'false'">
               <input type="hidden" name="pane" value="list">
               <input type="hidden" name="unnotified" value="{% if selected_unnotified %}1{% else %}0{% endif %}">
               <input type="hidden" name="unassigned" value="{% if selected_unassigned %}1{% else %}0{% endif %}">
-              <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                <input type="hidden" name="split_by_day" value="{% if split_by_day %}1{% else %}0{% endif %}">
-                <div class="inline-flex w-full rounded-full border border-slate-200 bg-slate-50 p-1 shadow-sm sm:w-fit">
-                  <button type="button"
+              <input type="hidden" name="split_by_day" value="{% if split_by_day %}1{% else %}0{% endif %}">
+              <div class="flex flex-wrap items-center gap-2">
+                <div role="tablist" aria-label="Cách nhóm" class="inline-flex h-9 shrink-0 rounded-xl bg-slate-100 p-1">
+                  <button type="button" role="tab" aria-selected="{% if split_by_day %}true{% else %}false{% endif %}"
                           @click="$el.form.elements['split_by_day'].value='1'; $el.form.submit()"
-                          class="flex-1 rounded-full px-3 py-1.5 text-[10px] font-semibold transition sm:flex-none {% if split_by_day %}bg-slate-900 text-white shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+                          class="flex-1 rounded-lg px-3 text-[11px] font-semibold transition sm:flex-none {% if split_by_day %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}">
                     Theo ngày
                   </button>
-                  <button type="button"
+                  <button type="button" role="tab" aria-selected="{% if split_by_day %}false{% else %}true{% endif %}"
                           @click="$el.form.elements['split_by_day'].value='0'; $el.form.submit()"
-                          class="flex-1 rounded-full px-3 py-1.5 text-[10px] font-semibold transition sm:flex-none {% if not split_by_day %}bg-slate-900 text-white shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+                          class="flex-1 rounded-lg px-3 text-[11px] font-semibold transition sm:flex-none {% if not split_by_day %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}">
                     Theo người nhận
                   </button>
                 </div>
-              </div>
-              <div class="flex flex-col gap-3 rounded-[24px] border border-[#e3e9f2] bg-white px-4 py-3 shadow-[0_14px_30px_rgba(15,23,42,0.05)] sm:flex-row sm:items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/>
-                </svg>
-                <input type="text" name="q" value="{{ q }}" placeholder="Tìm tên người nhận, mã nhân viên, mã vận đơn..."
-                       class="w-full min-w-0 border-0 bg-transparent text-[13px] text-slate-700 placeholder:text-[11px] placeholder:text-slate-400 focus:outline-none focus:ring-0">
+                <div class="relative order-last min-w-[16rem] flex-[1_1_100%] 2xl:order-none 2xl:flex-1">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/>
+                  </svg>
+                  <input type="search" name="q" value="{{ q }}" aria-label="Tìm kiếm" style="padding-left: 2.25rem"
+                         placeholder="Tìm người nhận, mã NV, mã vận đơn… (Enter)"
+                         class="parcel-search h-9 w-full rounded-xl border border-slate-200 bg-slate-50 text-[12px] text-slate-700 placeholder:text-slate-400 focus:border-emerald-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-emerald-100">
+                </div>
+                <button type="button" @click="filtersOpen = !filtersOpen" :aria-expanded="filtersOpen ? 'true' : 'false'"
+                        class="ml-auto inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-[11px] font-semibold transition"
+                        :class="filtersOpen ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 5h18M6 12h12M10 19h4"/></svg>
+                  Bộ lọc
+                  {% if parcel_advanced_filter_count %}<span class="rounded-full bg-emerald-600 px-1.5 text-[9px] font-bold leading-4 text-white">{{ parcel_advanced_filter_count }}</span>{% endif %}
+                </button>
               </div>
 
-              <details class="rounded-3xl border border-slate-200 bg-white/80 px-4 py-3 shadow-sm">
-                <summary class="cursor-pointer list-none text-[11px] font-semibold text-slate-600">Bộ lọc nâng cao</summary>
-                <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                  <input type="text" name="recipient" value="{{ selected_recipient }}" placeholder="Tìm theo người nhận, mã NV, email..."
-                         class="rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-3 text-[11px] text-slate-700 placeholder:text-[10px] placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
-                  <input type="text" name="department" value="{{ selected_department }}" placeholder="Tìm theo phòng ban..."
-                         class="rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-3 text-[11px] text-slate-700 placeholder:text-[10px] placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
+              <div x-cloak x-show="filtersOpen" x-transition.opacity.duration.150ms
+                   class="mt-2 grid gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="min-w-0">
+                  <label for="parcel-filter-recipient" class="mb-1 block text-[10px] font-semibold text-slate-500">Người nhận</label>
+                  <input id="parcel-filter-recipient" type="text" name="recipient" value="{{ selected_recipient }}" placeholder="Tên, mã NV, email…"
+                         class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] text-slate-700 placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
+                </div>
+                <div class="min-w-0">
+                  <label for="parcel-filter-department" class="mb-1 block text-[10px] font-semibold text-slate-500">Phòng ban</label>
+                  <input id="parcel-filter-department" type="text" name="department" value="{{ selected_department }}" placeholder="Tên phòng ban…"
+                         class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] text-slate-700 placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
+                </div>
+                <div class="min-w-0">
+                  <label class="mb-1 block text-[10px] font-semibold text-slate-500">Nơi nhận</label>
                   <div class="ui-select" data-ui-select data-clear="off">
                     <select name="receive_location" aria-label="Nơi nhận">
                       <option value="all" {% if selected_receive_location == 'all' %}selected{% endif %}>Tất cả nơi nhận</option>
@@ -397,31 +446,32 @@
                       {% endfor %}
                     </select>
                   </div>
-                  <input type="date" name="start_date" value="{{ selected_start_date }}" class="rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-3 text-[11px] text-slate-700 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
-                  <input type="date" name="end_date" value="{{ selected_end_date }}" class="rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-3 text-[11px] text-slate-700 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
-                  <div class="md:col-span-2 xl:col-span-4 flex flex-wrap gap-2">
-                    <button type="button"
-                            onclick="this.form.elements['unnotified'].value = this.form.elements['unnotified'].value === '1' ? '0' : '1'; this.form.submit();"
-                            class="rounded-full border px-3 py-2 text-[10px] font-semibold transition {% if selected_unnotified %}border-amber-200 bg-amber-50 text-amber-700{% else %}border-slate-200 bg-white text-slate-500{% endif %}">
-                      Chưa thông báo
-                    </button>
-                    <button type="button"
-                            onclick="this.form.elements['unassigned'].value = this.form.elements['unassigned'].value === '1' ? '0' : '1'; this.form.submit();"
-                            class="rounded-full border px-3 py-2 text-[10px] font-semibold transition {% if selected_unassigned %}border-amber-200 bg-amber-50 text-amber-700{% else %}border-slate-200 bg-white text-slate-500{% endif %}">
-                      Chưa có người nhận
-                    </button>
-                  </div>
                 </div>
-                <div class="mt-4 flex flex-wrap gap-2">
-                  <button type="submit" class="rounded-full bg-slate-900 px-4 py-2 text-[10px] font-semibold text-white">Áp dụng bộ lọc</button>
-                  <a href="{% url current_url_name %}" class="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-[10px] font-semibold text-slate-600">Đặt lại</a>
+                <div class="min-w-0">
+                  <label for="parcel-filter-start" class="mb-1 block text-[10px] font-semibold text-slate-500">Ngày nhận</label>
+                  <input id="parcel-filter-start" type="date" name="start_date" value="{{ selected_start_date }}" class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] text-slate-700">
+                  <input type="date" name="end_date" value="{{ selected_end_date }}" class="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] text-slate-700">
                 </div>
-              </details>
+                <div class="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-4">
+                  <span class="text-[10px] font-semibold text-slate-500">Chỉ hiện:</span>
+                  <button type="button"
+                          onclick="this.form.elements['unnotified'].value = this.form.elements['unnotified'].value === '1' ? '0' : '1'; this.form.submit();"
+                          aria-pressed="{% if selected_unnotified %}true{% else %}false{% endif %}"
+                          class="rounded-full border px-3 py-1 text-[10px] font-semibold transition {% if selected_unnotified %}border-emerald-300 bg-emerald-50 text-emerald-700{% else %}border-slate-200 bg-white text-slate-500 hover:border-slate-300{% endif %}">
+                    {% if selected_unnotified %}✓ {% endif %}Chưa thông báo
+                  </button>
+                  <button type="button"
+                          onclick="this.form.elements['unassigned'].value = this.form.elements['unassigned'].value === '1' ? '0' : '1'; this.form.submit();"
+                          aria-pressed="{% if selected_unassigned %}true{% else %}false{% endif %}"
+                          class="rounded-full border px-3 py-1 text-[10px] font-semibold transition {% if selected_unassigned %}border-emerald-300 bg-emerald-50 text-emerald-700{% else %}border-slate-200 bg-white text-slate-500 hover:border-slate-300{% endif %}">
+                    {% if selected_unassigned %}✓ {% endif %}Chưa có người nhận
+                  </button>
+                </div>
+              </div>
             </form>
           </div>
 
-          <div class="flex justify-end mb-3">{% include 'admindocuments/includes/pagination.html' with page=page_obj %}</div>
-          <div id="parcel-recipient-groups" class="space-y-3">
+          <div id="parcel-recipient-groups" class="space-y-2">
             {% for group in recipient_groups %}
             {% include "admindocuments/includes/parcel_recipient_group_card.html" with group=group grouping_mode=grouping_mode %}
             {% empty %}
@@ -436,6 +486,72 @@
       </section>
     </div>
   </div>
+
+  {% if auto_notify_form %}
+  {# Pop-up cấu hình nhắc nhận: POST về view cũ, lưu xong quay lại đúng trang này (next). #}
+  <div x-cloak x-show="notifySettingsOpen" x-transition.opacity.duration.150ms
+       @keydown.escape.window="notifySettingsOpen = false"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4" data-ui-raw
+       role="dialog" aria-modal="true" aria-labelledby="parcel-notify-settings-title">
+    <div class="absolute inset-0 bg-slate-900/35" @click="notifySettingsOpen = false"></div>
+    <div class="relative w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-2xl">
+    {# .adm-ui-modal > .relative bị admin_ui.css đặt padding: 0, nên đệm nằm ở form bên trong #}
+    <form method="post" action="{% url 'admindocuments:parcel_auto_notify_settings' %}" style="padding: 1.25rem">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="parcel-notify-settings-title" class="text-[14px] font-bold text-slate-900">Cấu hình nhắc nhận</h3>
+          <p class="mt-0.5 text-[11px] text-slate-500">Nhắc lại các bưu kiện đã thông báo nhưng sau 24 giờ vẫn chưa được nhận.</p>
+        </div>
+        <button type="button" @click="notifySettingsOpen = false" aria-label="Đóng"
+                class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <div>
+          <label for="parcel-notify-times" class="mb-1 block text-[11px] font-semibold text-slate-600">Khung giờ gửi nhắc</label>
+          <input id="parcel-notify-times" type="text" name="reminder_send_times" required
+                 value="{{ auto_notify_form.reminder_send_times.value|default:'' }}"
+                 pattern="\s*([01]?\d|2[0-3]):[0-5]\d(\s*[,;]\s*([01]?\d|2[0-3]):[0-5]\d)*\s*"
+                 title="Định dạng HH:MM, nhiều giờ cách nhau bằng dấu phẩy. Ví dụ: 09:00, 14:00"
+                 placeholder="09:00, 14:00, 16:30"
+                 class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] text-slate-800 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100" style="font-family: var(--ui-font-code)">
+          <p class="mt-1 text-[10px] text-slate-400">HH:MM, nhiều giờ cách nhau bằng dấu phẩy.</p>
+        </div>
+        <div>
+          <label for="parcel-notify-name" class="mb-1 block text-[11px] font-semibold text-slate-600">Tên cấu hình</label>
+          <input id="parcel-notify-name" type="text" name="name" required maxlength="{{ auto_notify_form.fields.name.max_length|default:255 }}"
+                 value="{{ auto_notify_form.name.value|default:'' }}"
+                 class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] text-slate-800 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
+        </div>
+        <div class="space-y-2 rounded-xl bg-slate-50 p-3">
+          <label class="flex cursor-pointer items-center justify-between gap-3 text-[12px] text-slate-700">
+            <span>Bỏ qua thứ 7, chủ nhật</span>
+            <input type="checkbox" name="skip_weekends" {% if auto_notify_form.skip_weekends.value %}checked{% endif %}
+                   class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-3 text-[12px] text-slate-700">
+            <span>Đang áp dụng</span>
+            <input type="checkbox" name="is_active" {% if auto_notify_form.is_active.value %}checked{% endif %}
+                   class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+          </label>
+        </div>
+        <p class="text-[10px] leading-4 text-slate-500">Mỗi đợt thông báo chỉ được nhắc lại 1 lần. Nếu bỏ qua cuối tuần, lịch nhắc tự dời sang ngày làm việc kế tiếp.</p>
+      </div>
+
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" @click="notifySettingsOpen = false"
+                class="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-4 text-[12px] font-semibold text-slate-600 transition hover:bg-slate-50">Hủy</button>
+        <button type="submit"
+                class="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-4 text-[12px] font-semibold text-white transition hover:bg-emerald-700">Lưu cấu hình</button>
+      </div>
+    </form>
+    </div>
+  </div>
+  {% endif %}
 
   <div x-cloak x-show="qrModal.open" x-transition.opacity.duration.150ms class="fixed inset-0 z-50 flex items-center justify-center p-4">
     <div class="absolute inset-0 bg-slate-900/35" @click="closeQrModal()"></div>
@@ -475,6 +591,7 @@
       hasSelectedDispatch: !!config.hasSelectedDispatch,
       itemPartialUrlTemplate: config.itemPartialUrlTemplate,
       emptyStateHtml: config.emptyStateHtml,
+      notifySettingsOpen: !!config.openNotifySettings,
       qrModal: {
         open: false,
         targetUrl: '',
@@ -597,8 +714,10 @@
         this.refreshingDispatchId = normalized;
         try {
           const url = new URL(this.itemPartialUrlTemplate.replace('/0/item/', `/${normalized}/item/`), window.location.origin);
-          if (new URLSearchParams(window.location.search).get('split_by_day') === '1') {
-            url.searchParams.set('split_by_day', '1');
+          // Luôn gửi chế độ nhóm hiện tại: server mặc định split_by_day=1 nếu thiếu tham số,
+          // nên ở chế độ "theo người nhận" (split_by_day=0) phải truyền rõ '0'.
+          if (new URLSearchParams(window.location.search).get('split_by_day') === '0') {
+            url.searchParams.set('split_by_day', '0');
           }
           const response = await fetch(url, {
             headers: { 'X-Requested-With': 'XMLHttpRequest' }

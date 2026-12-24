@@ -1,0 +1,1 @@
+{% if doc.origins %}<span class="pp-doc-origin">{% if doc.kind == 'reissue' %}Thay thế{% else %}Văn bản gốc{% endif %}: {{ doc.origins|join:" › " }}</span>{% endif %}{% if doc.administrative_document and doc.administrative_document.title != doc.title %}<span class="pp-doc-origin">Văn bản vào sổ: {{ doc.administrative_document.title }}</span>{% endif %}

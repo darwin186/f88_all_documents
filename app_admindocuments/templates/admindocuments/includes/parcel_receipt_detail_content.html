@@ -1,40 +1,59 @@
-<div class="flex items-center justify-between gap-2">
-  <p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Xử lý bưu kiện</p>
-  <button type="button"
-          @click="openDispatchId = null"
-          class="w-fit rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600">Thu gọn</button>
-</div>
+{# Phần xử lý 1 bưu kiện: thông tin gọn 1 dòng + tab thao tác (bấm lại tab để đóng). #}
+<div x-data="{ tab: '' }" class="space-y-2.5">
+  <dl class="flex flex-wrap items-start gap-x-5 gap-y-1.5 text-[11px]">
+    <div class="min-w-0">
+      <dt class="text-[10px] text-slate-400">Lễ tân</dt>
+      <dd class="parcel-safe-text font-semibold text-slate-700">{% if selected_dispatch.received_by %}{{ selected_dispatch.received_by.get_full_name|default:selected_dispatch.received_by.username }}{% else %}Chưa ghi nhận{% endif %}</dd>
+    </div>
+    <div class="min-w-0">
+      <dt class="text-[10px] text-slate-400">Người nhận</dt>
+      <dd class="parcel-safe-text font-semibold text-slate-700">{{ selected_dispatch.actual_receiver_display }}</dd>
+    </div>
+    {% if selected_dispatch.receive_location %}
+    <div class="min-w-0">
+      <dt class="text-[10px] text-slate-400">Nơi nhận</dt>
+      <dd class="parcel-safe-text font-semibold text-slate-700" title="{{ selected_dispatch.receive_location.address }}{% if selected_dispatch.receive_location.note %} — {{ selected_dispatch.receive_location.note }}{% endif %}">
+        {{ selected_dispatch.receive_location.name }}{% if selected_dispatch.receive_location.address %}<span class="font-normal text-slate-500"> · {{ selected_dispatch.receive_location.address }}</span>{% endif %}
+      </dd>
+    </div>
+    {% endif %}
+  </dl>
 
-<div class="mt-3 grid grid-cols-1 gap-2 text-[10px] text-slate-500 sm:grid-cols-2">
-  <div class="rounded-2xl border border-white/80 bg-white/80 px-3 py-2"><div class="text-[9px] uppercase tracking-[0.14em] text-slate-400">Lễ tân</div><div class="parcel-safe-text mt-1 font-semibold text-slate-700">{% if selected_dispatch.received_by %}{{ selected_dispatch.received_by.get_full_name|default:selected_dispatch.received_by.username }}{% else %}Chưa ghi nhận{% endif %}</div></div>
-  <div class="rounded-2xl border border-white/80 bg-white/80 px-3 py-2"><div class="text-[9px] uppercase tracking-[0.14em] text-slate-400">Người nhận</div><div class="parcel-safe-text mt-1 font-semibold text-slate-700">{{ selected_dispatch.actual_receiver_display }}</div></div>
-  {% if selected_dispatch.receive_location %}
-  <div class="sm:col-span-2 rounded-2xl border border-white/80 bg-white/80 px-3 py-2">
-    <div class="text-[9px] uppercase tracking-[0.14em] text-slate-400">Nơi nhận</div>
-    <div class="parcel-safe-text mt-1 font-semibold text-slate-700">{{ selected_dispatch.receive_location.name }}</div>
-    {% if selected_dispatch.receive_location.address %}
-    <div class="mt-1 text-[10px] text-slate-500">{{ selected_dispatch.receive_location.address }}</div>
-    {% endif %}
-    {% if selected_dispatch.receive_location.note %}
-    <div class="mt-1 text-[10px] text-slate-500">{{ selected_dispatch.receive_location.note }}</div>
-    {% endif %}
+  <div class="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 p-1" role="tablist" aria-label="Xử lý bưu kiện">
+      <button type="button" role="tab" @click="tab = tab === 'progress' ? '' : 'progress'" :aria-selected="tab === 'progress' ? 'true' : 'false'"
+              class="inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition"
+              :class="tab === 'progress' ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:bg-white hover:text-slate-800'">Tiến trình</button>
+      <button type="button" role="tab" @click="tab = tab === 'recipient' ? '' : 'recipient'" :aria-selected="tab === 'recipient' ? 'true' : 'false'"
+              class="inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition"
+              :class="tab === 'recipient' ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:bg-white hover:text-slate-800'">Đổi người nhận</button>
+      <button type="button" role="tab" @click="tab = tab === 'claim' ? '' : 'claim'" :aria-selected="tab === 'claim' ? 'true' : 'false'"
+              class="inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition"
+              :class="tab === 'claim' ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:bg-white hover:text-slate-800'">Hình thức nhận</button>
+      <button type="button" role="tab" @click="tab = tab === 'files' ? '' : 'files'" :aria-selected="tab === 'files' ? 'true' : 'false'"
+              class="inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition"
+              :class="tab === 'files' ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:bg-white hover:text-slate-800'">Tệp đính kèm{% if selected_dispatch.images.all %} <span class="rounded bg-slate-200 px-1 text-[9px] text-slate-600">{{ selected_dispatch.images.all|length }}</span>{% endif %}</button>
+    <div class="ml-auto flex items-center gap-1">
+      {% if selected_dispatch.confirmation_url and selected_dispatch.confirmation_qr_svg_url %}
+      <button type="button"
+              @click="openQrModal('{{ selected_dispatch.confirmation_url|escapejs }}', '{{ selected_dispatch.confirmation_qr_svg_url|escapejs }}', '{{ selected_dispatch.recipient_label|escapejs }}')"
+              class="inline-flex h-7 items-center rounded-lg px-2.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-white">
+        QR xác nhận
+      </button>
+      {% endif %}
+      <button type="button"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-emerald-600"
+              @click.stop="refreshParcelItem('{{ selected_dispatch.id }}')"
+              :disabled="refreshingDispatchId === '{{ selected_dispatch.id }}'"
+              title="Làm mới trạng thái" aria-label="Làm mới trạng thái">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" :class="refreshingDispatchId === '{{ selected_dispatch.id }}' ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16.023 9.348h4.992V4.356m-1.338 14.29A9 9 0 1 1 21 12.75"/>
+        </svg>
+      </button>
+    </div>
   </div>
-  {% endif %}
-</div>
 
-{% if selected_dispatch.confirmation_url and selected_dispatch.confirmation_qr_svg_url %}
-<div class="mt-3 flex justify-end">
-  <button type="button"
-          @click="openQrModal('{{ selected_dispatch.confirmation_url|escapejs }}', '{{ selected_dispatch.confirmation_qr_svg_url|escapejs }}', '{{ selected_dispatch.recipient_label|escapejs }}')"
-          class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-700">
-    Hiển thị QR xác nhận
-  </button>
-</div>
-{% endif %}
-
-<details class="mt-3 rounded-[22px] border border-white/80 bg-white/80 px-3 py-3">
-  <summary class="cursor-pointer list-none text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Tiến trình xử lý</summary>
-  <div class="mt-3 space-y-2.5">
+  <div x-cloak x-show="tab === 'progress'" class="rounded-xl border border-slate-200 bg-white p-3">
+  <div class="space-y-2.5">
     {% for step in selected_workflow_steps %}
     <div class="parcel-track-line relative flex gap-3">
       <div class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full {% if step.is_current %}bg-emerald-500 text-white{% elif step.is_done %}bg-slate-900 text-white{% else %}bg-slate-100 text-slate-400{% endif %}">
@@ -55,12 +74,9 @@
     </div>
     {% endfor %}
   </div>
-</details>
-
-<div class="mt-4 space-y-3">
-  <details class="rounded-[22px] border border-white/80 bg-white/80 px-3 py-3">
-    <summary class="cursor-pointer list-none text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Điều chỉnh người nhận</summary>
-    <form method="post" action="{% url 'admindocuments:parcel_receipt_assign_recipient' selected_dispatch.id %}" class="mt-3 space-y-3">
+  </div>
+  <div x-cloak x-show="tab === 'recipient'" class="rounded-xl border border-slate-200 bg-white p-3">
+    <form method="post" action="{% url 'admindocuments:parcel_receipt_assign_recipient' selected_dispatch.id %}" class="space-y-2">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       <input type="hidden" id="assignRecipientId-{{ selected_dispatch.id }}" name="recipient_directory_id" value="{{ selected_dispatch.recipient_directory_id|default:'' }}">
@@ -70,26 +86,24 @@
                id="assignRecipientSearchInput-{{ selected_dispatch.id }}"
                oninput="queueAssignRecipientSearch('{{ selected_dispatch.id }}')"
                placeholder="Tìm theo tên, mã nhân viên, email hoặc số điện thoại đầy đủ"
-               class="block w-full rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-2.5 text-[11px] text-slate-700 placeholder:text-[11px] placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
+               class="block w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-[11px] text-slate-700 placeholder:text-[11px] placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
       </div>
-      <div id="assignRecipientSelectedLabel-{{ selected_dispatch.id }}" class="rounded-2xl border {% if selected_dispatch.recipient_directory_id %}border-slate-200 bg-white text-slate-800 font-medium{% else %}border-dashed border-slate-200 bg-slate-50 text-slate-400{% endif %} px-4 py-3 text-[11px]">
+      <div id="assignRecipientSelectedLabel-{{ selected_dispatch.id }}" class="rounded-lg border {% if selected_dispatch.recipient_directory_id %}border-slate-200 bg-white text-slate-800 font-medium{% else %}border-dashed border-slate-200 bg-slate-50 text-slate-400{% endif %} px-3 py-2 text-[11px]">
         {% if selected_dispatch.recipient_directory_id %}{{ selected_dispatch.recipient_label }}{% else %}Chưa chọn người nhận{% endif %}
       </div>
       <div id="assignRecipientResults-{{ selected_dispatch.id }}" class="space-y-2"></div>
-      <button type="submit" class="rounded-2xl bg-emerald-600 px-4 py-2 text-[11px] font-semibold text-white">{% if selected_dispatch.recipient_directory_id %}Cập nhật người nhận{% else %}Lưu người nhận{% endif %}</button>
+      <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-700">{% if selected_dispatch.recipient_directory_id %}Cập nhật người nhận{% else %}Lưu người nhận{% endif %}</button>
     </form>
-  </details>
-
-  <details class="rounded-[22px] border border-white/80 bg-white/80 px-3 py-3">
-    <summary class="cursor-pointer list-none text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Hình thức nhận</summary>
-    <form method="post" action="{% url 'admindocuments:parcel_receipt_register_proxy' selected_dispatch.id %}" class="mt-3 space-y-3">
+  </div>
+  <div x-cloak x-show="tab === 'claim'" class="rounded-xl border border-slate-200 bg-white p-3">
+    <form method="post" action="{% url 'admindocuments:parcel_receipt_register_proxy' selected_dispatch.id %}" class="space-y-2">
       {% csrf_token %}
       <div class="flex flex-wrap gap-2">
-        <label class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-700">
+        <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
           <input type="radio" name="claim_mode" value="self" {% if not selected_dispatch.proxy_receiver_name %}checked{% endif %}>
           <span>Chính chủ</span>
         </label>
-        <label class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-700">
+        <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
           <input type="radio" name="claim_mode" value="proxy" {% if selected_dispatch.proxy_receiver_name %}checked{% endif %}>
           <span>Nhận hộ</span>
         </label>
@@ -98,30 +112,24 @@
              name="proxy_receiver_name"
              value="{{ selected_dispatch.proxy_receiver_name }}"
              placeholder="Nhập tên người nhận hộ nếu có"
-             class="block w-full rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-2.5 text-[12px] text-slate-700 placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
-      <button type="submit" class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-semibold text-slate-700">Lưu hình thức nhận</button>
+             class="block w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-[12px] text-slate-700 placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100">
+      <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-700">Lưu hình thức nhận</button>
     </form>
-  </details>
-
-  <details class="rounded-[22px] border border-white/80 bg-white/80 px-3 py-3">
-    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-      <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Tệp đính kèm</div>
-      <span class="text-[10px] text-slate-400">{{ selected_dispatch.images.all|length }} tệp</span>
-    </summary>
-    <form method="post" action="{% url upload_action_name selected_dispatch.id %}" enctype="multipart/form-data" class="mt-3 space-y-3">
+  </div>
+  <div x-cloak x-show="tab === 'files'" class="rounded-xl border border-slate-200 bg-white p-3">
+    <form method="post" action="{% url upload_action_name selected_dispatch.id %}" enctype="multipart/form-data" class="space-y-2">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       <div class="ui-upload" data-ui-upload data-camera data-max-files="5" data-max-mb="30"
            data-hint="Ảnh, PDF, Word, Excel · tối đa 5 tệp, mỗi tệp không quá 30MB">
         <input type="file" id="parcelDetailImages-{{ selected_dispatch.id }}" name="images" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx">
       </div>
-      <button type="submit" class="rounded-2xl bg-emerald-600 px-4 py-2.5 text-[11px] font-semibold text-white">Tải lên</button>
+      <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-700">Tải lên</button>
     </form>
-    <div class="mt-2 text-[10px] text-slate-400">Tối đa 5 tệp, mỗi tệp không quá 30MB.</div>
     {% if selected_dispatch.images.all %}
-    <div class="mt-3 space-y-2">
+    <div class="mt-2 space-y-1.5">
       {% for img in selected_dispatch.images.all %}
-      <a href="{{ img.image.url }}" target="_blank" class="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2.5 shadow-sm">
+      <a href="{{ img.image.url }}" target="_blank" class="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2">
         <span class="inline-flex items-center gap-3">
           <span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M19.5 14.25v-8.25A2.25 2.25 0 0 0 17.25 3.75h-10.5A2.25 2.25 0 0 0 4.5 6v12A2.25 2.25 0 0 0 6.75 20.25h6.75"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M15.75 18.75h4.5m0 0-2.25-2.25m2.25 2.25-2.25 2.25"/></svg>
@@ -133,7 +141,7 @@
       {% endfor %}
     </div>
     {% else %}
-    <div class="mt-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-[11px] text-slate-400">Chưa có tệp đính kèm.</div>
+    <div class="mt-2 text-[10px] text-slate-400">Chưa có tệp đính kèm.</div>
     {% endif %}
-  </details>
+  </div>
 </div>

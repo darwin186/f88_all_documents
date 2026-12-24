@@ -1469,3 +1469,198 @@ def log_document_delete(sender, instance, **kwargs):
         )
     except Exception:
         pass
+
+
+# ---------------------------------------------------------------------------
+# Văn bản sản phẩm (PTSP): danh mục mã sản phẩm F88 và cây văn bản theo sản phẩm.
+# Chuẩn hoá mã và cấp số nằm ở app_admindocuments/products.py.
+# ---------------------------------------------------------------------------
+
+
+class SoftDeletedByReason(models.Model):
+    """Xóa mềm kèm lý do. Mã lý do được lưu ổn định để về sau dựng cờ theo từng lý do."""
+
+    REASON_WRONG = "wrong_info"
+    REASON_DUPLICATE = "duplicate"
+    REASON_DISCONTINUED = "discontinued"
+    REASON_CANCELLED = "cancelled"
+    REASON_REPLACED = "replaced"
+    REASON_OTHER = "other"
+    REASON_CASCADE = "cascade"
+    REASON_CHOICES = [
+        (REASON_WRONG, "Nhập sai thông tin"),
+        (REASON_DUPLICATE, "Bị trùng"),
+        (REASON_DISCONTINUED, "Ngừng triển khai sản phẩm"),
+        (REASON_CANCELLED, "Văn bản bị hủy"),
+        (REASON_REPLACED, "Đã có văn bản thay thế"),
+        (REASON_OTHER, "Lý do khác"),
+        (REASON_CASCADE, "Xóa theo cấp trên"),
+    ]
+
+    deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    deleted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    delete_reason = models.CharField(max_length=20, choices=REASON_CHOICES, blank=True, default="")
+    delete_note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        abstract = True
+
+
+class AdmProduct(SoftDeletedByReason):
+    """Một sản phẩm F88 với mã chuẩn duy nhất, ví dụ QD.SP.01."""
+
+    code = models.CharField(max_length=40, unique=True)
+    name = models.CharField(max_length=255)
+    name_key = models.CharField(max_length=255, db_index=True, editable=False, default="")
+    is_active = models.BooleanField(default=True)
+    note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="adm_product_created_by"
+    )
+    updated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="adm_product_updated_by"
+    )
+
+    class Meta:
+        db_table = "adm_product"
+        ordering = ["code"]
+
+    def __str__(self):
+        return f"{self.code} – {self.name}"
+
+    def save(self, *args, **kwargs):
+        from .products import name_key, normalize_product_code
+
+        canonical = normalize_product_code(self.code)
+        if not canonical:
+            raise ValidationError("Mã sản phẩm chưa đúng định dạng chuẩn.")
+        self.code = canonical
+        self.name = " ".join((self.name or "").split())
+        self.name_key = name_key(self.name)
+        super().save(*args, **kwargs)
+
+
+def _product_document_file_path(instance, filename):
+    return f"admindocuments/files/products/{instance.product_id}/{uuid.uuid4().hex[:8]}_{filename}"
+
+
+class AdmProductDocument(SoftDeletedByReason):
+    """Một văn bản trong cây văn bản của sản phẩm (quy định, phụ lục, điều chỉnh)."""
+
+    KIND_NEW = "new"
+    KIND_APPENDIX = "appendix"
+    KIND_AMEND = "amend"
+    KIND_AMEND_APPENDIX = "amend_appendix"
+    KIND_REISSUE = "reissue"
+    KIND_CHOICES = [
+        (KIND_NEW, "Ban hành mới"),
+        (KIND_APPENDIX, "Phụ lục"),
+        (KIND_AMEND, "Sửa đổi, bổ sung quy định"),
+        (KIND_AMEND_APPENDIX, "Điều chỉnh phụ lục"),
+        (KIND_REISSUE, "Ban hành lần 2 (thay thế)"),
+    ]
+    STATUS_EFFECTIVE = "effective"
+    STATUS_EXPIRED = "expired"
+    STATUS_CHOICES = [
+        (STATUS_EFFECTIVE, "Còn hiệu lực"),
+        (STATUS_EXPIRED, "Hết hiệu lực"),
+    ]
+
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    product = models.ForeignKey(AdmProduct, on_delete=models.PROTECT, related_name="documents")
+    extra_products = models.ManyToManyField(
+        AdmProduct, blank=True, related_name="shared_documents",
+        help_text="Sản phẩm khác cùng áp dụng văn bản này.",
+    )
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="children"
+    )
+    sequence = models.PositiveIntegerField(null=True, blank=True)
+    number = models.CharField(max_length=120, db_index=True)
+    printed_code = models.CharField(max_length=120, blank=True, default="")
+    title = models.CharField(max_length=500)
+    administrative_document = models.ForeignKey(
+        AdmAdministrativeDocument, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="product_documents",
+    )
+    issue_date = models.DateField(null=True, blank=True)
+    effective_date = models.DateField(null=True, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_EFFECTIVE)
+    link = models.URLField(max_length=500, blank=True, default="")
+    file = models.FileField(upload_to=_product_document_file_path, max_length=500, blank=True, default="")
+    file_name = models.CharField(max_length=255, blank=True, default="")
+    note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="adm_product_doc_created_by"
+    )
+    updated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="adm_product_doc_updated_by"
+    )
+
+    class Meta:
+        db_table = "adm_product_document"
+        ordering = ["created_at", "id"]
+        constraints = [
+            # Văn bản đã xóa không giữ số: nhập nhầm thì xóa rồi nhập lại đúng số được.
+            models.UniqueConstraint(
+                fields=["number"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="adm_product_doc_unique_number",
+            ),
+            models.UniqueConstraint(
+                fields=["product", "kind", "sequence"],
+                condition=models.Q(kind__in=["appendix", "amend"], deleted_at__isnull=True),
+                name="adm_product_doc_unique_seq",
+            ),
+            models.UniqueConstraint(
+                fields=["parent", "kind", "sequence"],
+                condition=models.Q(kind="amend_appendix", deleted_at__isnull=True),
+                name="adm_product_doc_unique_appendix_seq",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.number} – {self.title}"
+
+    @property
+    def is_root(self):
+        return self.kind in {self.KIND_NEW, self.KIND_REISSUE}
+
+    @property
+    def register_id(self):
+        """Văn bản hành chính để mở từ số hiệu: của chính nó, không có thì của quy định gốc."""
+        doc = self
+        while not doc.administrative_document_id and not doc.is_root and doc.parent:
+            doc = doc.parent
+        return doc.administrative_document_id
+
+    @property
+    def can_restore(self):
+        """Cấp trên còn đang xóa thì phải khôi phục cấp trên trước."""
+        if not self.deleted_at or self.product.deleted_at:
+            return False
+        return self.is_root or not self.parent or not self.parent.deleted_at
+
+
+class AdmProductDocumentFile(models.Model):
+    """Mỗi lần tải tệp là một bản. ``AdmProductDocument.file`` luôn trỏ tới bản mới nhất."""
+
+    document = models.ForeignKey(AdmProductDocument, on_delete=models.CASCADE, related_name="file_versions")
+    file = models.FileField(max_length=500)
+    file_name = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="adm_product_doc_file_created_by"
+    )
+
+    class Meta:
+        db_table = "adm_product_document_file"
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.file_name

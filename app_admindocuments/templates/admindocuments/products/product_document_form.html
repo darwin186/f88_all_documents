@@ -1,0 +1,122 @@
+{% extends 'app_documents/base_app_documents_v2.html' %}
+{% load static %}
+{% block title %}{% if doc %}Sửa {{ doc.number }}{% else %}Thêm văn bản PTSP{% endif %} · Văn bản phát triển sản phẩm{% endblock %}
+{% block top_nav %}{% include 'app_documents/components/top_nav_v2.html' with admin_docs_nav=True %}{% endblock %}
+{% block main_extra_class %}adm-main{% endblock %}
+{% block extra_head %}{% include 'admindocuments/products/_head.html' %}{% endblock %}
+{% block content %}
+{% include 'admindocuments/includes/notifications.html' %}
+<div class="pp">
+  <header class="pp-edit-head">
+    <a class="pp-back" href="{{ back_url }}" title="Quay lại" aria-label="Quay lại danh sách"><svg class="pp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></a>
+    <div class="pp-edit-title">
+      {% if doc %}{% include 'admindocuments/products/_doc_number.html' %}{% elif product %}<span class="pp-doc-num">{{ product.code }}</span>{% endif %}
+      <h1>{% if doc %}{{ doc.title }}{% else %}Văn bản mới{% endif %}</h1>
+    </div>
+    <span class="pp-edit-state" role="status" data-pp-edit-state{% if form.is_bound %} data-dirty{% endif %}>{% if form.is_bound %}Chưa lưu{% elif doc %}Đang sửa{% else %}Đang thêm{% endif %}</span>
+  </header>
+
+  <form method="post" enctype="multipart/form-data" class="pp-form-grid" data-pp-doc-form data-next-url="{% url 'admindocuments:product_next_number' %}"{% if doc %} data-editing="1"{% endif %} novalidate>
+    {% csrf_token %}
+    <div class="pp-panel pp-panel-pad">
+      {% if form.non_field_errors %}<div class="pp-error" style="margin:0 0 12px">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <span class="pp-label">{{ form.kind.label }} <span class="ui-hint" tabindex="0" role="button" aria-label="Các loại văn bản"><span class="ui-hint-icon" aria-hidden="true">i</span><span class="ui-hint-pop pp-hint-wide" role="tooltip"><b>QĐ</b> quy định gốc, số lấy từ sổ văn bản<br><b>PL</b> phụ lục: <code>PL01/QD.SP.01</code><br><b>DC</b> sửa quy định: <code>DC01/QD.SP.01</code><br><b>DC</b> sửa phụ lục: <code>DC01/PL01/…</code><br><b>L2</b> thay quy định cũ, bản cũ hết hiệu lực</span></span></span>
+      <div class="pp-kinds-compact" role="radiogroup" aria-label="{{ form.kind.label }}">
+        {% for value, label in form.fields.kind.choices %}{% if value %}
+        <label class="pp-kind-chip">
+          <input type="radio" name="kind" value="{{ value }}"{% if form.kind.value == value %} checked{% endif %}{% if doc %} disabled{% endif %} data-pp-kind>
+          <span class="pp-kind" data-kind="{{ value }}" aria-hidden="true">{% if value == 'appendix' %}PL{% elif value == 'amend' or value == 'amend_appendix' %}DC{% elif value == 'reissue' %}L2{% else %}QĐ{% endif %}</span>
+          {% if value == 'amend' %}Sửa đổi quy định{% elif value == 'reissue' %}Ban hành lần 2{% else %}{{ label }}{% endif %}
+        </label>
+        {% endif %}{% endfor %}
+      </div>
+      {% for e in form.kind.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}
+
+      <div class="pp-grid-2">
+        <div class="pp-field{% if form.product.errors %} has-error{% endif %}">
+          <label for="{{ form.product.id_for_label }}">{{ form.product.label }} <span class="pp-req">*</span></label>
+          {% include 'components/ui_select.html' with field=form.product search='on' clear='off' placeholder='Gõ mã hoặc tên…' %}
+          {% for e in form.product.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="pp-field{% if form.parent.errors %} has-error{% endif %}" data-pp-when="parent">
+          <label for="id_parent">{{ form.parent.label }} <span class="pp-req">*</span></label>
+          <div class="ui-select" data-ui-select data-search="on" data-clear="off"{% if form.parent.errors %} data-invalid{% endif %}>
+            <select name="parent" id="id_parent" data-pp-parent{% if doc %} disabled{% endif %}>
+              <option value="">— Chọn văn bản gốc —</option>
+              {% for o in parent_options %}<option value="{{ o.id }}" data-product="{{ o.product }}" data-kind="{{ o.kind }}"{% if form.parent.value|stringformat:"s" == o.id|stringformat:"s" %} selected{% endif %}>{{ o.number }} – {{ o.title }}</option>{% endfor %}
+            </select>
+          </div>
+          <small class="pp-help" data-pp-parent-help></small>
+          {% for e in form.parent.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}
+        </div>
+      </div>
+
+      <div class="pp-number" data-pp-when="sequence">
+        <div>
+          <div class="pp-number-label">Số hiệu sẽ cấp</div>
+          <div class="pp-number-value{% if not doc %} is-empty{% endif %}" data-pp-number>{% if doc %}{{ doc.number }}{% else %}Chọn sản phẩm và văn bản gốc{% endif %}</div>
+          <small class="pp-err" data-pp-number-taken hidden>Số này đã có. Đổi số thứ tự.</small>
+          {% for e in form.sequence.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="pp-field">
+          <label for="{{ form.sequence.id_for_label }}">{{ form.sequence.label }}</label>
+          <input type="number" name="sequence" id="{{ form.sequence.id_for_label }}" min="1" value="{{ form.sequence.value|default:'' }}" placeholder="Tự động"{% if doc %} disabled{% endif %} data-pp-sequence>
+        </div>
+      </div>
+
+      <div class="pp-field{% if form.administrative_document.errors %} has-error{% endif %}" data-pp-when="root">
+        <label for="{{ form.administrative_document.id_for_label }}">{{ form.administrative_document.label }} <span class="pp-req">*</span> {% include 'admindocuments/products/_hint.html' with text='Số hiệu lấy theo văn bản này. Văn bản chưa có trong danh sách thì vào sổ ở mục Văn bản hành chính trước.' %}</label>
+        {% include 'components/ui_select.html' with field=form.administrative_document search='on' clear='off' placeholder='Chọn văn bản đã cấp số…' %}
+        {% for e in form.administrative_document.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="pp-field{% if form.title.errors %} has-error{% endif %}">
+        <label for="{{ form.title.id_for_label }}">{{ form.title.label }} <span class="pp-req">*</span></label>
+        {{ form.title }}
+        {% for e in form.title.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="pp-field">
+        <label for="{{ form.extra_products.id_for_label }}">{{ form.extra_products.label }} {% include 'admindocuments/products/_hint.html' with text='Khi một quyết định áp dụng cho nhiều sản phẩm.' %}</label>
+        {% include 'components/ui_select.html' with field=form.extra_products search='on' summary='chips' placeholder='Không có' %}
+      </div>
+    </div>
+
+    <aside class="pp-side">
+      <div class="pp-panel pp-panel-pad">
+        <h2 class="pp-section-title">Hiệu lực</h2>
+        <div class="pp-field" style="margin-top:0"><label for="{{ form.issue_date.id_for_label }}">{{ form.issue_date.label }}</label><div>{% include 'components/ui_date.html' with field=form.issue_date %}</div></div>
+        <div class="pp-field"><label for="{{ form.effective_date.id_for_label }}">{{ form.effective_date.label }}</label><div>{% include 'components/ui_date.html' with field=form.effective_date %}</div></div>
+        <div class="pp-field{% if form.expiry_date.errors %} has-error{% endif %}"><label for="{{ form.expiry_date.id_for_label }}">{{ form.expiry_date.label }}</label><div>{% include 'components/ui_date.html' with field=form.expiry_date link_min='id_effective_date' %}</div></div>
+        <div class="pp-field"><label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>{% include 'components/ui_select.html' with field=form.status search='off' clear='off' %}</div>
+      </div>
+      <div class="pp-panel pp-panel-pad">
+        <div class="pp-field{% if form.file.errors %} has-error{% endif %}" style="margin-top:0">
+          <label for="{{ form.file.id_for_label }}">{{ form.file.label }} {% include 'admindocuments/products/_hint.html' with text='PDF, Word, Excel, PowerPoint hoặc ảnh, tối đa 25 MB. Tải tệp mới thì tệp cũ chuyển vào Bản trước.' %}</label>
+          {% if doc.file_name %}<a class="pp-file" href="{% url 'admindocuments:product_document_file' doc.pk %}" target="_blank" rel="noopener">{{ doc.file_name }} ↗</a>{% endif %}
+          {% if doc.file_name %}{% include 'components/ui_file.html' with field=form.file max_mb=file_max_mb placeholder='Thay tệp khác' %}{% else %}{% include 'components/ui_file.html' with field=form.file max_mb=file_max_mb %}{% endif %}
+          {% for e in form.file.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}
+          {% if file_versions|length > 1 %}
+          <details class="pp-file-old"><summary>Bản trước ({{ file_versions|length|add:"-1" }})</summary>
+            <ul>{% for v in file_versions %}{% if not forloop.first %}<li><a class="pp-file" href="{% url 'admindocuments:product_document_file_version' doc.pk v.pk %}" target="_blank" rel="noopener">{{ v.file_name }} ↗</a><small>{{ v.created_at|date:"d/m/Y H:i" }}{% if v.created_by %} · {{ v.created_by.username }}{% endif %}</small></li>{% endif %}{% endfor %}</ul>
+          </details>
+          {% endif %}
+          {% if file_lost %}<small class="pp-err">Chưa lưu được nên tệp chưa tải lên. Chọn lại tệp.</small>{% endif %}
+        </div>
+        <div class="pp-field"><label for="{{ form.link.id_for_label }}">{{ form.link.label }}</label>{{ form.link }}{% for e in form.link.errors %}<small class="pp-err">{{ e }}</small>{% endfor %}</div>
+        <div class="pp-field"><label for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>{{ form.note }}</div>
+        <div class="pp-actions">
+          <button type="submit" class="ui-btn ui-btn-primary">{% if doc %}Lưu thay đổi{% else %}Lưu văn bản{% endif %}</button>
+          <a class="ui-btn ui-btn-ghost" href="{{ back_url }}" data-pp-discard>{% if form.is_bound %}Bỏ thay đổi{% else %}Quay lại{% endif %}</a>
+          {% if doc %}<button type="button" class="ui-btn ui-btn-ghost pp-delete-btn" data-pp-delete-open>Xóa</button>{% endif %}
+        </div>
+      </div>
+    </aside>
+  </form>
+</div>
+{% if doc %}
+{% url 'admindocuments:product_document_delete' doc.pk as delete_url %}
+{% if request.GET.view == 'documents' %}{% include 'admindocuments/products/_delete_dialog.html' with action=delete_url|add:'?view=documents' label=doc.number %}{% else %}{% include 'admindocuments/products/_delete_dialog.html' with action=delete_url label=doc.number %}{% endif %}
+{% endif %}
+{{ allowed_parents|json_script:"pp-allowed-parents" }}
+{% endblock %}

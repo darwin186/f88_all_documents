@@ -1,0 +1,94 @@
+{% extends 'app_documents/base_app_documents_v2.html' %}
+{% load static %}
+{% block title %}Văn bản phát triển sản phẩm · Theo văn bản{% endblock %}
+{% block top_nav %}{% include 'app_documents/components/top_nav_v2.html' with admin_docs_nav=True %}{% endblock %}
+{% block main_extra_class %}adm-main{% endblock %}
+{% block extra_head %}{% include 'admindocuments/products/_head.html' %}{% endblock %}
+{% block content %}
+{% include 'admindocuments/includes/notifications.html' %}
+{% url 'admindocuments:product_document_create' as new_url %}
+<div class="pp" data-pp-base="?view=documents">
+  <header class="pp-head">
+    <div>
+      <h1>Văn bản phát triển sản phẩm {% include 'admindocuments/products/_hint.html' with text='Mỗi dòng là một quy định gốc. Bấm vào dòng để xem sản phẩm áp dụng, phụ lục và điều chỉnh.' %}</h1>
+    </div>
+    <div class="pp-head-actions"><a class="ui-btn ui-btn-primary" href="{{ new_url }}?kind=new&view=documents"><span aria-hidden="true">＋</span> Thêm văn bản</a></div>
+  </header>
+  {% include 'admindocuments/products/_view_switch.html' %}
+
+  <section class="pp-panel" aria-label="Danh sách văn bản">
+    <div class="pp-tools">
+      <label class="pp-search">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg>
+        <input type="search" placeholder="Tìm số hiệu, tên văn bản, mã sản phẩm…" data-pp-search aria-label="Tìm văn bản" value="{{ q }}">
+      </label>
+      <div class="pp-filter" role="group" aria-label="Lọc hiệu lực">
+        <button type="button" class="is-on" data-pp-filter="all">Tất cả <b data-pp-count="all"></b></button>
+        <button type="button" data-pp-filter="on">Còn hiệu lực <b data-pp-count="on"></b></button>
+        <button type="button" data-pp-filter="off">Hết hiệu lực <b data-pp-count="off"></b></button>
+        <button type="button" data-pp-filter="deleted">Đã xóa <b data-pp-count="deleted"></b></button>
+      </div>
+    </div>
+    <ol class="pp-items">
+      {% for row in rows %}{% with doc=row.doc %}
+      <li{% if doc.deleted_at %} class="is-deleted"{% endif %} data-pp-item data-state="{% if doc.deleted_at %}deleted{% elif doc.status == 'expired' %}off{% else %}on{% endif %}" data-text="{{ row.search }}" id="doc-{{ doc.pk }}">
+        <div class="pp-row">
+          <a class="pp-item pp-item-doc" href="?view=documents&open={{ doc.pk }}" role="button" aria-expanded="{% if open_id == doc.pk %}true{% else %}false{% endif %}" aria-controls="pp-drop-{{ doc.pk }}" data-pp-toggle>
+            <span class="pp-kind" data-kind="{{ doc.kind }}" title="{{ doc.get_kind_display }}">{% if doc.kind == 'reissue' %}L2{% else %}QĐ{% endif %}</span>
+            <span class="pp-main">
+              <span class="pp-doc-num">{{ doc.number }}</span>
+              <strong>{{ doc.title }}</strong>
+              <span class="pp-doc-codes">{% for p in row.products %}<b>{{ p.code }}</b>{% endfor %}{% if doc.effective_date %}<i>Hiệu lực {{ doc.effective_date|date:"d/m/Y" }}{% if doc.expiry_date %} → {{ doc.expiry_date|date:"d/m/Y" }}{% endif %}</i>{% endif %}</span>
+            </span>
+            <span class="pp-count"><b>{{ row.child_count }}</b> kèm theo</span>
+            <span class="pp-pill{% if doc.deleted_at or doc.status == 'expired' %} is-off{% endif %}">{% if doc.deleted_at %}Đã xóa{% else %}{{ doc.get_status_display }}{% endif %}</span>
+            <svg class="pp-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+          </a>
+          {# Link nằm ngoài nút sổ xuống (không lồng thẻ a), đặt đè đúng lên số hiệu. #}
+          {% include 'admindocuments/products/_doc_number.html' with extra_class='pp-row-num' %}
+          {% if doc.deleted_at %}
+          <div class="pp-row-actions">{% if doc.can_restore %}<form method="post" action="{% url 'admindocuments:product_document_restore' doc.pk %}?view=documents">{% csrf_token %}<button class="pp-icon-btn" title="Khôi phục" aria-label="Khôi phục {{ doc.number }}"><svg class="pp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h10a6 6 0 0 1 0 12h-3"/><path d="m8 5-4 4 4 4"/></svg></button></form>{% endif %}</div>
+          {% else %}
+          <div class="pp-row-actions">
+            <a class="pp-icon-btn" href="{% url 'admindocuments:product_document_edit' doc.pk %}?view=documents" title="Sửa văn bản" aria-label="Sửa văn bản {{ doc.number }}">{% include 'admindocuments/products/_icon_gear.html' %}</a>
+            {% if not doc.product.deleted_at %}<details class="pp-add-menu" data-pp-menu>
+              <summary class="pp-icon-btn" title="Thêm văn bản kèm theo" aria-label="Thêm văn bản kèm theo {{ doc.number }}"><svg class="pp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+              <div class="pp-add-list">
+                <a href="{{ new_url }}?product={{ doc.product_id }}&kind=appendix&parent={{ doc.pk }}&view=documents">Phụ lục<small>PL…/{{ doc.product.code }}</small></a>
+                <a href="{{ new_url }}?product={{ doc.product_id }}&kind=amend&parent={{ doc.pk }}&view=documents">Sửa đổi quy định<small>DC…/{{ doc.product.code }}</small></a>
+                <a href="{{ new_url }}?product={{ doc.product_id }}&kind=reissue&parent={{ doc.pk }}&view=documents">Ban hành lần 2<small>thay bản này</small></a>
+              </div>
+            </details>{% endif %}
+          </div>
+          {% endif %}
+        </div>
+        <div id="pp-drop-{{ doc.pk }}" data-pp-drop data-ready{% if open_id != doc.pk %} hidden{% endif %}>
+          <div class="pp-drop">
+            <div class="pp-doc-about">
+              {% if doc.deleted_at %}{% include 'admindocuments/products/_deleted_info.html' with item=doc %}{% endif %}
+              <span>Áp dụng cho: {% for p in row.products %}<a href="{% url 'admindocuments:product_list' %}?open={{ p.pk }}">{{ p.code }} – {{ p.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+              {% include 'admindocuments/products/_doc_origin.html' %}
+              {% if row.replaced_by %}<span>Được thay bằng: <a href="?view=documents&open={{ row.replaced_by.pk }}">{{ row.replaced_by.number }} – {{ row.replaced_by.title }}</a></span>{% endif %}
+              {% if doc.note %}<span>{{ doc.note }}</span>{% endif %}
+              {% include 'admindocuments/products/_doc_links.html' %}
+            </div>
+            {% if row.children %}
+            <ol class="pp-tree">
+              {% for doc, depth in row.children %}
+              <li class="pp-node" style="--depth: {{ depth }}">{% include 'admindocuments/products/_doc_card.html' %}</li>
+              {% endfor %}
+            </ol>
+            {% else %}
+            <p class="pp-empty">Chưa có phụ lục hay điều chỉnh.</p>
+            {% endif %}
+          </div>
+        </div>
+      </li>
+      {% endwith %}{% empty %}
+      <li class="pp-empty">Chưa có văn bản nào.</li>
+      {% endfor %}
+    </ol>
+    <p class="pp-empty" data-pp-none hidden>Không có văn bản khớp bộ lọc.</p>
+  </section>
+</div>
+{% endblock %}

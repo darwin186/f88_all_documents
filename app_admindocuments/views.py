@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, date, timedelta
 from io import BytesIO
 from functools import wraps
-from urllib.parse import urlencode, urljoin, urlparse, urlunparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 import qrcode
 from qrcode.image.svg import SvgPathImage
 
@@ -21,6 +21,7 @@ from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.templatetags.static import static
 from django.utils import timezone
 from django.conf import settings
@@ -305,6 +306,15 @@ def _parcel_is_unassigned(parcel_receipt):
 
 
 def _parcel_group_key(parcel_receipt):
+    # Danh bạ người nhận được import lại theo đợt: cùng một người có thể trỏ tới
+    # nhiều dòng AdmParcelRecipientCatalog (id khác nhau). Nhóm theo định danh
+    # ổn định của người (mã NV, rồi GAPO ID) trước, id danh bạ chỉ là dự phòng.
+    employee_code = (getattr(parcel_receipt, "recipient_employee_code", "") or "").strip().upper()
+    if employee_code:
+        return f"emp-{employee_code}"
+    gapo_user_id = (getattr(parcel_receipt, "recipient_gapo_user_id", "") or "").strip()
+    if gapo_user_id:
+        return f"gapo-{gapo_user_id}"
     if getattr(parcel_receipt, "recipient_directory_id", None):
         return f"dir-{parcel_receipt.recipient_directory_id}"
     fallback_name = (
@@ -467,6 +477,13 @@ def _send_parcel_clickable_link_fallback(receiver_id, confirm_url):
         body_type="text",
         body_metadata={"is_markdown_text": True},
     )
+
+
+def _get_parcel_auto_notify_setting_for_edit():
+    return AdmParcelAutoNotifySetting.objects.get_or_create(
+        code="default",
+        defaults={"name": "Nhắc lại bưu kiện"},
+    )[0]
 
 
 def _get_active_parcel_auto_notify_setting():
@@ -1303,6 +1320,9 @@ def _prepare_parcel_receipt_view_state(parcel_receipt, request=None):
     return parcel_receipt
 
 
+PARCEL_WEEKDAY_LABELS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
+
+
 def _build_parcel_recipient_groups(parcel_receipts, *, split_by_day=False, request=None):
     recipient_group_map = {}
     recipient_groups = []
@@ -1363,6 +1383,36 @@ def _build_parcel_recipient_groups(parcel_receipts, *, split_by_day=False, reque
         group["status_tone"] = "notified" if group["notified_count"] else "received"
         group["supports_batch_actions"] = True
         group["has_unassigned"] = any(parcel.is_unassigned for parcel in group["parcels"])
+        # Dữ liệu cho header thẻ nhóm (dạng accordion): tách tên / mã NV, đếm theo trạng thái,
+        # và số ngày kiện cũ nhất đã nằm chờ để lễ tân ưu tiên.
+        first_parcel = group["parcels"][0]
+        today = timezone.localdate() if settings.USE_TZ else date.today()
+        group["grouping_mode"] = grouping_mode
+        group["recipient_name"] = (
+            (first_parcel.recipient_name or "").strip() or _parcel_recipient_display(first_parcel)
+        )
+        group["employee_code"] = (first_parcel.recipient_employee_code or "").strip()
+        group["pending_notify_count"] = sum(
+            1 for parcel in group["parcels"] if parcel.status_id == "pkg_received"
+        )
+        received_times = [parcel.received_at for parcel in group["parcels"] if parcel.received_at]
+        oldest_received_at = min(received_times) if received_times else None
+        group["oldest_received_at"] = oldest_received_at
+        group["waiting_days"] = (
+            (today - oldest_received_at.date()).days
+            if oldest_received_at
+            else 0
+        )
+        received_day = group["received_day"]
+        if received_day:
+            delta_days = (today - received_day).days
+            group["day_relative_label"] = {0: "Hôm nay", 1: "Hôm qua"}.get(
+                delta_days, f"{delta_days} ngày trước" if delta_days > 1 else ""
+            )
+            group["weekday_label"] = PARCEL_WEEKDAY_LABELS[received_day.weekday()]
+        else:
+            group["day_relative_label"] = ""
+            group["weekday_label"] = ""
         if grouping_mode == "day":
             group["recipient_label"] = (
                 f"Nhận ngày {group['received_day']:%d/%m/%Y}"
@@ -1834,6 +1884,9 @@ def workflow_hub(request):
         {"key": "paper", "title": "Giấy tờ hành chính",
          "description": "Tạo và quản lý các loại giấy tờ hành chính theo danh mục.",
          "route": "admindocuments:paper_document_list", "allowed": can_manage_documents},
+        {"key": "product", "title": "Văn bản phát triển sản phẩm",
+         "description": "Mã sản phẩm F88 và cây quy định, phụ lục, điều chỉnh theo từng sản phẩm.",
+         "route": "admindocuments:product_list", "allowed": can_manage_documents},
         {"key": "incoming", "title": "Công văn đến",
          "description": "Tiếp nhận công văn và theo dõi quá trình chuyển giao, xử lý.",
          "route": "admindocuments:incoming_document_list", "allowed": True},
@@ -2381,6 +2434,18 @@ def parcel_receipt_list(request):
         "split_by_day": split_by_day,
         "grouping_mode": grouping_mode,
         "total_parcel_count": total_parcel_count,
+        "parcel_advanced_filter_count": sum(
+            1
+            for active in (
+                recipient_filter,
+                department_filter,
+                receive_location_filter and receive_location_filter != "all",
+                start_date or end_date,
+                unnotified_only,
+                unassigned_only,
+            )
+            if active
+        ),
         "selected_start_date": start_date,
         "selected_end_date": end_date,
         "selected_receive_location": receive_location_filter,
@@ -2393,6 +2458,12 @@ def parcel_receipt_list(request):
         "current_recipient_batch": current_recipient_batch,
         "sender_suggestions": getattr(form, "sender_suggestions", []),
         "auto_notify_setting": auto_notify_setting,
+        "auto_notify_form": (
+            AdmParcelAutoNotifySettingForm(instance=_get_parcel_auto_notify_setting_for_edit())
+            if _has_admin_docs_access(request.user)
+            else None
+        ),
+        "open_auto_notify_settings": request.GET.get("settings") == "notify",
         "prefill_company": prefill_company,
         "selected_dispatch": selected_dispatch,
         "selected_recipient_group_key": selected_recipient_group_key,
@@ -2658,29 +2729,45 @@ def parcel_auto_notify_settings(request):
     if not _has_admin_docs_access(request.user):
         return render(request, "403.html", status=403)
 
-    setting, _ = AdmParcelAutoNotifySetting.objects.get_or_create(
-        code="default",
-        defaults={"name": "Nhắc lại bưu kiện"},
-    )
-    if request.method == "POST":
-        form = AdmParcelAutoNotifySettingForm(request.POST, instance=setting)
-        if form.is_valid():
-            setting = form.save(commit=False)
-            setting.updated_by = request.user
-            setting.save()
-            messages.success(request, "Đã lưu cấu hình nhắc lại bưu kiện.")
-            return redirect("admindocuments:parcel_auto_notify_settings")
-        messages.error(request, "Cấu hình không hợp lệ.")
-    else:
-        form = AdmParcelAutoNotifySettingForm(instance=setting)
+    # Cấu hình nhắc nhận giờ sửa trong pop-up ở danh sách chưa nhận; trang riêng chỉ còn
+    # để hiện lỗi khi POST không hợp lệ mà không có trang quay về.
+    if request.method != "POST":
+        return redirect(f"{reverse('admindocuments:parcel_receipt_list')}?pane=list&settings=notify")
 
+    setting = _get_parcel_auto_notify_setting_for_edit()
+    form = AdmParcelAutoNotifySettingForm(request.POST, instance=setting)
+    next_url = (request.POST.get("next") or "").strip()
+    has_safe_next = bool(next_url) and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    if has_safe_next:
+        # Bỏ cờ mở pop-up để lưu xong không tự bật lại.
+        parsed_next = urlparse(next_url)
+        next_query = [
+            (key, value)
+            for key, value in parse_qsl(parsed_next.query, keep_blank_values=True)
+            if key != "settings"
+        ]
+        next_url = urlunparse(parsed_next._replace(query=urlencode(next_query)))
+    if form.is_valid():
+        setting = form.save(commit=False)
+        setting.updated_by = request.user
+        setting.save()
+        messages.success(request, "Đã lưu cấu hình nhắc lại bưu kiện.")
+        return redirect(next_url if has_safe_next else "admindocuments:parcel_receipt_list")
+
+    error_text = "; ".join(str(error) for errors in form.errors.values() for error in errors)
+    messages.error(request, f"Cấu hình không hợp lệ: {error_text}" if error_text else "Cấu hình không hợp lệ.")
+    if has_safe_next:
+        separator = "&" if "?" in next_url else "?"
+        return redirect(f"{next_url}{separator}settings=notify")
     return render(
         request,
         "admindocuments/parcel_auto_notify_settings.html",
         {
             "form": form,
             "setting": setting,
-            "has_admin_docs_access": _has_admin_docs_access(request.user),
+            "has_admin_docs_access": True,
         },
     )
 
@@ -2728,8 +2815,17 @@ def parcel_receipt_item_partial(request, doc_id: int):
             ).order_by("-created_at"),
         ),
     )
+    employee_code = (parcel_receipt.recipient_employee_code or "").strip()
+    gapo_user_id = (parcel_receipt.recipient_gapo_user_id or "").strip()
     if split_by_day and parcel_receipt.received_at:
         group_queryset = group_queryset.filter(received_at__date=parcel_receipt.received_at.date())
+    elif employee_code:
+        # Khớp với _parcel_group_key: cùng người dù trỏ tới dòng danh bạ khác đợt import.
+        group_queryset = group_queryset.filter(recipient_employee_code__iexact=employee_code)
+    elif gapo_user_id:
+        group_queryset = group_queryset.filter(
+            recipient_employee_code="", recipient_gapo_user_id=gapo_user_id
+        )
     elif parcel_receipt.recipient_directory_id:
         group_queryset = group_queryset.filter(recipient_directory_id=parcel_receipt.recipient_directory_id)
     else:

@@ -1,0 +1,18 @@
+{% url 'admindocuments:product_document_create' as new_url %}
+<div class="pp-row-actions">
+  <a class="pp-icon-btn" href="{% url 'admindocuments:product_list' %}?edit={{ p.pk }}&open={{ p.pk }}" title="Sửa sản phẩm" aria-label="Sửa sản phẩm {{ p.code }}">{% include 'admindocuments/products/_icon_gear.html' %}</a>
+  <details class="pp-add-menu" data-pp-menu>
+    <summary class="pp-icon-btn" title="Thêm văn bản" aria-label="Thêm văn bản cho {{ p.code }}"><svg class="pp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+    <div class="pp-add-list">
+      {% if p.latest_root_id %}
+      <a href="{{ new_url }}?product={{ p.pk }}&kind=appendix&parent={{ p.latest_root_id }}">Phụ lục<small>PL…/{{ p.code }}</small></a>
+      <a href="{{ new_url }}?product={{ p.pk }}&kind=amend&parent={{ p.latest_root_id }}">Sửa đổi quy định<small>DC…/{{ p.code }}</small></a>
+      {% if p.has_appendix %}<a href="{{ new_url }}?product={{ p.pk }}&kind=amend_appendix">Điều chỉnh phụ lục<small>DC…/PL…/{{ p.code }}</small></a>{% else %}<span>Điều chỉnh phụ lục<small>cần phụ lục</small></span>{% endif %}
+      <a href="{{ new_url }}?product={{ p.pk }}&kind=reissue&parent={{ p.latest_root_id }}">Ban hành lần 2<small>thay bản cũ</small></a>
+      {% else %}
+      <a href="{{ new_url }}?product={{ p.pk }}&kind=new">Quy định (ban hành mới)<small>văn bản gốc</small></a>
+      <span>Phụ lục, điều chỉnh<small>cần quy định gốc</small></span>
+      {% endif %}
+    </div>
+  </details>
+</div>
