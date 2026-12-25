@@ -2,7 +2,7 @@
 
 Trang độc lập `/chi-tieu-chung-tu-v2/xuat-du-lieu/`, truy cập từ sub navbar **Xuất dữ liệu** trong **Chỉ tiêu chứng từ**. Không có nút xuất trên màn nhận/duyệt, không còn hai endpoint báo cáo dưới các màn đó.
 
-Trang dùng chung `components/kpi_styles.html` và `components/kpi_subnav.html` với dashboard Chỉ tiêu: cùng chiều rộng layout, font 9–10px, thanh lọc cao 34px, card KPI và bảng `table-xs`.
+Trang dùng chung thanh tab `components/kpi_subnav.html` (`ui-tabs` của UI kit) với dashboard Chỉ tiêu. Phần còn lại dùng `components/kpi_styles.html`, hiện chỉ trang này dùng: font 9–10px, thanh lọc cao 34px, card KPI và bảng `table-xs`.
 
 ## Bộ lọc và quyền
 

@@ -36,7 +36,7 @@ import requests
 import pandas as pd
 from datetime import datetime, timedelta
 import calendar
-from django.db.models.functions import Coalesce, ExtractHour, TruncMonth
+from django.db.models.functions import Coalesce, ExtractHour
 import openpyxl
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
@@ -78,6 +78,7 @@ from .models import (
     PartnerPackageHistory,
     Partner,
     Region,
+    RegionManager,
     HistoricalFolder,
     HistoricalDocuments,
     DocumentKpiSetting,
@@ -117,6 +118,8 @@ from .forms import PackageForm, GapoPasswordResetForm
 from .access_controls import AccessControls
 from .utils import get_user_context, check_on_time, UI_SCREENS, ROLE_CODES, ensure_ui_screens, get_role_codes
 from .dashboard import parse_dates, get_dashboard_metrics, get_folder_received_metrics
+from .kpi_reports import KPI_DEFAULTS, REPORTS, build_report, parse_filters
+from .report_api import api_guide_context
 from .tasks import send_gapo_scheduled_message
 from .utils import require_ui_permission
 from .gddb import (
@@ -6425,716 +6428,76 @@ def documents_dashboard (request):
 
 @login_required
 def document_kpi_dashboard_v2(request):
+    """Trang Chỉ tiêu chứng từ. Công thức nằm ở kpi_reports.py, dùng chung với API báo cáo."""
     user = request.user
     user_context = get_user_context(user)
     if not user_context.get("is_admin"):
         messages.error(request, "Bạn không có quyền truy cập dashboard.")
         return redirect("home")
 
-    tab = request.GET.get("tab", "receive")
-    start_date_str = request.GET.get("start_date")
-    end_date_str = request.GET.get("end_date")
-    month_str = request.GET.get("month")
-    folder_type_id = request.GET.get("folder_type_id")
+    tab = request.GET.get("tab", "overview")
+    if tab not in REPORTS and tab not in ("config", "api"):
+        tab = "overview"
 
-    kpi_defaults = [
-        {"code": "on_time_rate", "name": "KPI nhận đúng hạn", "target_rate": 90.0},
-        {"code": "late_rate", "name": "KPI nhận trễ hạn", "target_rate": 90.0},
-        {"code": "not_received_rate", "name": "KPI chưa nhận", "target_rate": 90.0},
-    ]
-    default_codes = [item["code"] for item in kpi_defaults]
-    settings_by_code = {
-        item.metric_code: item
-        for item in DocumentKpiSetting.objects.filter(metric_code__in=default_codes)
-    }
-    for item in kpi_defaults:
-        setting = settings_by_code.get(item["code"])
-        if not setting:
-            setting = DocumentKpiSetting.objects.create(
+    if tab == "config":
+        kpi_settings = [
+            DocumentKpiSetting.objects.get_or_create(
                 metric_code=item["code"],
-                metric_name=item["name"],
-                target_rate=item["target_rate"],
-                updated_by=user,
-            )
-            settings_by_code[item["code"]] = setting
-        elif not setting.metric_name:
-            setting.metric_name = item["name"]
-            setting.updated_by = user
-            setting.save(update_fields=["metric_name", "updated_by"])
-
-    if request.method == "POST" and tab == "config":
-        action = request.POST.get("action")
-        if action == "update_kpi":
-            for setting in DocumentKpiSetting.objects.filter(metric_code__in=default_codes):
-                raw_value = request.POST.get(f"target_rate_{setting.metric_code}")
-                if raw_value is None:
-                    continue
-                try:
-                    new_rate = float(raw_value)
-                except (TypeError, ValueError):
-                    continue
-                if new_rate != float(setting.target_rate):
-                    setting.target_rate = new_rate
-                    setting.updated_by = user
-                    setting.save(update_fields=["target_rate", "updated_by", "updated_at"])
-            messages.success(request, "Đã cập nhật KPI.")
-        return redirect(f"{reverse('document_kpi_v2')}?tab=config")
-
-    kpi_settings = [settings_by_code[code] for code in default_codes if code in settings_by_code]
-    kpi_targets = {
-        setting.metric_code: float(setting.target_rate)
-        for setting in kpi_settings
-        if setting.is_active
-    }
-    for item in kpi_defaults:
-        kpi_targets.setdefault(item["code"], item["target_rate"])
-    kpi_labels = {item["code"]: item["name"] for item in kpi_defaults}
-    kpi_on_time_warn = max(kpi_targets.get("on_time_rate", 90.0) - 5, 0)
-
-    today = timezone.now().date()
-    if month_str:
-        try:
-            year, month = [int(part) for part in month_str.split("-")]
-            last_day = calendar.monthrange(year, month)[1]
-            start_date = datetime(year, month, 1).date()
-            end_date = datetime(year, month, last_day).date()
-        except (ValueError, IndexError):
-            start_date, end_date = parse_dates(start_date_str, end_date_str)
-    else:
-        start_date, end_date = parse_dates(start_date_str, end_date_str)
-
-    start_date = start_date or today.replace(day=1)
-    end_date = end_date or today
-
-    base_qs = Folder.objects.select_related('shop_id', 'shop_id__region_id', 'folder_type_id', 'folder_status_id').filter(
-        folder_created_date__range=[start_date, end_date]
-    )
-    if folder_type_id and folder_type_id.isdigit():
-        base_qs = base_qs.filter(folder_type_id=folder_type_id)
-
-    receiving_qs = base_qs.filter(is_original=True, is_issue=True)
-    on_time_count = receiving_qs.filter(is_on_time=True).count()
-    late_count = receiving_qs.filter(is_late=True).count()
-    received_count = receiving_qs.filter(folder_status_id__is_received=True).count()
-    not_received_issue_original_count = receiving_qs.filter(
-        folder_status_id__is_not_received_yet=True
-    ).count()
-    total_count = received_count + not_received_issue_original_count
-    base_total_count = base_qs.count()
-    total_original_count = base_qs.filter(is_original=True).count()
-    total_issue_count = base_qs.filter(is_issue=True).count()
-
-    def safe_rate(part, total):
-        return round((part / total) * 100, 2) if total else 0.0
-
-    on_time_rate_all = safe_rate(on_time_count, received_count)
-    late_rate_all = safe_rate(late_count, received_count)
-    issue_original_total = total_count
-    not_received_rate_all = safe_rate(not_received_issue_original_count, issue_original_total)
-    original_rate_all = safe_rate(total_original_count, base_total_count)
-    issue_rate_all = safe_rate(total_issue_count, base_total_count)
-
-    ratio_qs = receiving_qs
-    ratio_denominator = ratio_qs.filter(lastest_received_date__isnull=False).count()
-    ratio_numerator = ratio_qs.filter(is_on_time=True).count()
-    ratio_percent = round((ratio_numerator / ratio_denominator) * 100, 2) if ratio_denominator else 0.0
-
-    by_shop = receiving_qs.values('shop_id__shop_name').annotate(
-        total=Count('folder_id'),
-        on_time=Count('folder_id', filter=Q(is_on_time=True)),
-        late=Count('folder_id', filter=Q(is_late=True)),
-        not_received=Count('folder_id', filter=Q(folder_status_id__is_not_received_yet=True) | Q(lastest_received_date__isnull=True)),
-    ).order_by('-total')
-
-    shop_rows = []
-    for row in by_shop:
-        total = row['total'] or 0
-        on_time = row['on_time'] or 0
-        ratio = round((on_time / total) * 100, 2) if total else 0.0
-        late_rate = round(((row['late'] or 0) / total) * 100, 2) if total else 0.0
-        not_received_rate = round(((row['not_received'] or 0) / total) * 100, 2) if total else 0.0
-        shop_rows.append({
-            'shop_name': row['shop_id__shop_name'] or 'Không xác định',
-            'total': total,
-            'on_time': on_time,
-            'late': row['late'] or 0,
-            'not_received': row['not_received'] or 0,
-            'ratio': ratio,
-            'on_time_rate': ratio,
-            'late_rate': late_rate,
-            'not_received_rate': not_received_rate,
-        })
-    shops_top = sorted(shop_rows, key=lambda x: (-x['ratio'], -x['total']))[:10]
-    shops_bottom = sorted(shop_rows, key=lambda x: (x['ratio'], x['total']))[:10]
-    shops_combined = []
-    shop_seen = set()
-    for row in shops_top + shops_bottom:
-        if row['shop_name'] in shop_seen:
-            continue
-        shop_seen.add(row['shop_name'])
-        shops_combined.append(row)
-
-    by_region_manager = receiving_qs.values(
-        'manager_id__regionManager__regionManager_id',
-        'manager_id__regionManager__regionManager_name',
-        'manager_id__regionManager__regionManager_code',
-    ).annotate(
-        total=Count('folder_id'),
-        on_time=Count('folder_id', filter=Q(is_on_time=True)),
-        late=Count('folder_id', filter=Q(is_late=True)),
-        not_received=Count('folder_id', filter=Q(folder_status_id__is_not_received_yet=True) | Q(lastest_received_date__isnull=True)),
-    ).order_by('-total')
-
-    region_map = {}
-    area_lookup = {}
-    for row in by_region_manager:
-        total = row['total'] or 0
-        on_time = row['on_time'] or 0
-        ratio = round((on_time / total) * 100, 2) if total else 0.0
-        region_id = row['manager_id__regionManager__regionManager_id'] or 'none'
-        region_map[region_id] = {
-            'id': region_id,
-            'name': row['manager_id__regionManager__regionManager_name'] or 'Chưa phân vùng',
-            'code': row['manager_id__regionManager__regionManager_code'] or '',
-            'total': total,
-            'on_time': on_time,
-            'late': row['late'] or 0,
-            'not_received': row['not_received'] or 0,
-            'ratio': ratio,
-            'areas': [],
-        }
-
-    by_area_manager = receiving_qs.values(
-        'manager_id__regionManager__regionManager_id',
-        'manager_id__regionManager__regionManager_name',
-        'manager_id__regionManager__regionManager_code',
-        'manager_id__areaManager__areaManager_id',
-        'manager_id__areaManager__areaManager_name',
-        'manager_id__areaManager__areaManager_code',
-    ).annotate(
-        total=Count('folder_id'),
-        on_time=Count('folder_id', filter=Q(is_on_time=True)),
-        late=Count('folder_id', filter=Q(is_late=True)),
-        not_received=Count('folder_id', filter=Q(folder_status_id__is_not_received_yet=True) | Q(lastest_received_date__isnull=True)),
-    ).order_by('-total')
-
-    for row in by_area_manager:
-        total = row['total'] or 0
-        on_time = row['on_time'] or 0
-        ratio = round((on_time / total) * 100, 2) if total else 0.0
-        region_id = row['manager_id__regionManager__regionManager_id'] or 'none'
-        area_id = row['manager_id__areaManager__areaManager_id'] or ''
-        if region_id not in region_map:
-            region_map[region_id] = {
-                'id': region_id,
-                'name': row['manager_id__regionManager__regionManager_name'] or 'Chưa phân vùng',
-                'code': row['manager_id__regionManager__regionManager_code'] or '',
-                'total': 0,
-                'on_time': 0,
-                'late': 0,
-                'not_received': 0,
-                'ratio': 0.0,
-                'areas': [],
-            }
-        area_entry = {
-            'id': area_id,
-            'uid': f"{region_id}_{area_id or 'none'}",
-            'name': row['manager_id__areaManager__areaManager_name'] or 'Chưa phân khu vực',
-            'code': row['manager_id__areaManager__areaManager_code'] or '',
-            'total': total,
-            'on_time': on_time,
-            'late': row['late'] or 0,
-            'not_received': row['not_received'] or 0,
-            'ratio': ratio,
-            'shops': [],
-        }
-        region_map[region_id]['areas'].append(area_entry)
-        area_lookup[(region_id, area_id)] = area_entry
-
-    by_shop_area = receiving_qs.values(
-        'manager_id__regionManager__regionManager_id',
-        'manager_id__areaManager__areaManager_id',
-        'shop_id',
-        'shop_id__shop_name',
-        'shop_id__shop_code',
-    ).annotate(
-        total=Count('folder_id'),
-        on_time=Count('folder_id', filter=Q(is_on_time=True)),
-        late=Count('folder_id', filter=Q(is_late=True)),
-        not_received=Count('folder_id', filter=Q(folder_status_id__is_not_received_yet=True) | Q(lastest_received_date__isnull=True)),
-    ).order_by('-total')
-
-    for row in by_shop_area:
-        total = row['total'] or 0
-        on_time = row['on_time'] or 0
-        late = row['late'] or 0
-        not_received = row['not_received'] or 0
-        ratio = round((on_time / total) * 100, 2) if total else 0.0
-        late_rate = round((late / total) * 100, 2) if total else 0.0
-        not_received_rate = round((not_received / total) * 100, 2) if total else 0.0
-        region_id = row['manager_id__regionManager__regionManager_id'] or 'none'
-        area_id = row['manager_id__areaManager__areaManager_id'] or ''
-        if region_id not in region_map:
-            region_map[region_id] = {
-                'id': region_id,
-                'name': 'Chưa phân vùng',
-                'code': '',
-                'total': 0,
-                'on_time': 0,
-                'late': 0,
-                'not_received': 0,
-                'ratio': 0.0,
-                'areas': [],
-            }
-        area_entry = area_lookup.get((region_id, area_id))
-        if not area_entry:
-            area_entry = {
-                'id': area_id,
-                'uid': f"{region_id}_{area_id or 'none'}",
-                'name': 'Chưa phân khu vực',
-                'code': '',
-                'total': 0,
-                'on_time': 0,
-                'late': 0,
-                'not_received': 0,
-                'ratio': 0.0,
-                'shops': [],
-            }
-            region_map[region_id]['areas'].append(area_entry)
-            area_lookup[(region_id, area_id)] = area_entry
-        area_entry['shops'].append({
-            'id': row['shop_id'],
-            'name': row['shop_id__shop_name'] or 'Không xác định',
-            'code': row['shop_id__shop_code'] or '',
-            'total': total,
-            'on_time': on_time,
-            'late': late,
-            'not_received': not_received,
-            'on_time_rate': ratio,
-            'late_rate': late_rate,
-            'not_received_rate': not_received_rate,
-        })
-
-    for area_entry in area_lookup.values():
-        area_entry['shops'] = sorted(area_entry['shops'], key=lambda x: (-x['total'], x['name']))
-
-    for region in region_map.values():
-        region['areas'] = sorted(region['areas'], key=lambda x: (x['ratio'], -x['total'], x['name']))
-    region_area_rows = sorted(region_map.values(), key=lambda x: (x['ratio'], -x['total'], x['name']))
-
-    by_month = receiving_qs.annotate(month=TruncMonth('folder_created_date')).values('month').annotate(
-        total=Count('folder_id'),
-        on_time=Count('folder_id', filter=Q(is_on_time=True)),
-        late=Count('folder_id', filter=Q(is_late=True)),
-        not_received=Count('folder_id', filter=Q(folder_status_id__is_not_received_yet=True) | Q(lastest_received_date__isnull=True)),
-    ).order_by('month')
-
-    month_rows = []
-    month_chart_rows = []
-    prev_month = None
-    def change_pct(current, previous):
-        if previous in (None, 0):
-            return None
-        return round(((current - previous) / previous) * 100, 2)
-    for row in by_month:
-        label = row['month'].strftime('%Y-%m') if row['month'] else ''
-        total = row['total'] or 0
-        on_time = row['on_time'] or 0
-        late = row['late'] or 0
-        not_received = row['not_received'] or 0
-        month_rows.append({
-            'month': label,
-            'total': total,
-            'on_time': on_time,
-            'late': late,
-            'not_received': not_received,
-            'total_change_pct': change_pct(total, prev_month['total'] if prev_month else None),
-            'on_time_change_pct': change_pct(on_time, prev_month['on_time'] if prev_month else None),
-            'late_change_pct': change_pct(late, prev_month['late'] if prev_month else None),
-            'not_received_change_pct': change_pct(not_received, prev_month['not_received'] if prev_month else None),
-        })
-        prev_month = {
-            'total': total,
-            'on_time': on_time,
-            'late': late,
-            'not_received': not_received,
-        }
-        if total:
-            month_chart_rows.append({
-                'month': label,
-                'on_time_rate': round((on_time / total) * 100, 2),
-                'late_rate': round((late / total) * 100, 2),
-                'not_received_rate': round((not_received / total) * 100, 2),
-            })
-        else:
-            month_chart_rows.append({
-                'month': label,
-                'on_time_rate': 0.0,
-                'late_rate': 0.0,
-                'not_received_rate': 0.0,
-            })
-
-    borrow_base_qs = BorrowingDocument.objects.select_related(
-        'borrow_status_id',
-        'borrower',
-        'documents_id',
-        'documents_id__loan_id',
-        'documents_id__contract_id',
-    ).filter(borrow_date__range=[start_date, end_date])
-
-    borrow_total_count = borrow_base_qs.count()
-    borrow_active_qs = borrow_base_qs.filter(borrow_status_id__flag_is_borrowing=True)
-    borrow_returned_qs = borrow_base_qs.filter(borrow_status_id__flag_return=True)
-    borrow_lost_qs = borrow_base_qs.filter(borrow_status_id__flag_is_lost=True)
-    borrow_active_count = borrow_active_qs.count()
-    borrow_returned_count = borrow_returned_qs.count()
-    borrow_lost_count = borrow_lost_qs.count()
-    borrow_overdue_count = borrow_active_qs.filter(appointment_date__lt=today).count()
-    borrow_overdue_rate = safe_rate(borrow_overdue_count, borrow_active_count)
-
-    borrow_on_time_count = borrow_returned_qs.filter(
-        return_date__isnull=False,
-        appointment_date__isnull=False,
-        return_date__lte=F('appointment_date'),
-    ).count()
-    borrow_late_count = borrow_returned_qs.filter(
-        return_date__isnull=False,
-        appointment_date__isnull=False,
-        return_date__gt=F('appointment_date'),
-    ).count()
-    borrow_on_time_rate = safe_rate(borrow_on_time_count, borrow_total_count)
-
-    borrow_pending_request_qs = BorrowRequest.objects.filter(
-        status__in=[BorrowRequestStatus.HANDED_OVER, BorrowRequestStatus.PARTIALLY_RETURNED],
-    )
-    borrow_pending_request_qs = borrow_pending_request_qs.filter(
-        created_at__date__range=[start_date, end_date]
-    )
-    borrow_pending_request_count = borrow_pending_request_qs.count()
-
-    borrow_by_borrower_raw = borrow_base_qs.values('borrower__shop_name').annotate(
-        total=Count('borrow_id'),
-        on_time=Count('borrow_id', filter=Q(
-            borrow_status_id__flag_return=True,
-            return_date__isnull=False,
-            appointment_date__isnull=False,
-            return_date__lte=F('appointment_date'),
-        )),
-        late=Count('borrow_id', filter=Q(
-            borrow_status_id__flag_return=True,
-            return_date__isnull=False,
-            appointment_date__isnull=False,
-            return_date__gt=F('appointment_date'),
-        )),
-        active=Count('borrow_id', filter=Q(borrow_status_id__flag_is_borrowing=True)),
-        overdue=Count('borrow_id', filter=Q(borrow_status_id__flag_is_borrowing=True, appointment_date__lt=today)),
-        loan_count=Count('documents_id__loan_id', distinct=True),
-        contract_count=Count('documents_id__contract_id', distinct=True),
-    ).order_by('-total')
-
-    borrow_by_borrower = []
-    for row in borrow_by_borrower_raw:
-        total = row['total'] or 0
-        overdue_rate = safe_rate(row['overdue'] or 0, row['active'] or 0)
-        borrow_by_borrower.append({
-            'borrower': row['borrower__shop_name'] or 'Không xác định',
-            'total': total,
-            'on_time': row['on_time'] or 0,
-            'late': row['late'] or 0,
-            'active': row['active'] or 0,
-            'overdue': row['overdue'] or 0,
-            'overdue_rate': overdue_rate,
-            'loan_count': row['loan_count'] or 0,
-            'contract_count': row['contract_count'] or 0,
-        })
-
-    borrow_pivot_raw = borrow_base_qs.annotate(
-        month=TruncMonth('borrow_date')
-    ).values('borrower__shop_name', 'month').annotate(
-        total=Count('borrow_id'),
-        on_time=Count('borrow_id', filter=Q(
-            borrow_status_id__flag_return=True,
-            return_date__isnull=False,
-            appointment_date__isnull=False,
-            return_date__lte=F('appointment_date'),
-        )),
-        late=Count('borrow_id', filter=Q(
-            borrow_status_id__flag_return=True,
-            return_date__isnull=False,
-            appointment_date__isnull=False,
-            return_date__gt=F('appointment_date'),
-        )),
-    ).order_by('borrower__shop_name', 'month')
-
-    borrow_pivot_rows = []
-    for row in borrow_pivot_raw:
-        month_label = row['month'].strftime('%Y-%m') if row['month'] else ''
-        borrow_pivot_rows.append({
-            'borrower': row['borrower__shop_name'] or 'Không xác định',
-            'month': month_label,
-            'total': row['total'] or 0,
-            'on_time': row['on_time'] or 0,
-            'late': row['late'] or 0,
-        })
-
-    borrow_month_rows = []
-    borrow_month_chart_rows = []
-    prev_borrow = None
-    for row in borrow_base_qs.annotate(month=TruncMonth('borrow_date')).values('month').annotate(
-        total=Count('borrow_id'),
-        on_time=Count('borrow_id', filter=Q(
-            borrow_status_id__flag_return=True,
-            return_date__isnull=False,
-            appointment_date__isnull=False,
-            return_date__lte=F('appointment_date'),
-        )),
-        late=Count('borrow_id', filter=Q(
-            borrow_status_id__flag_return=True,
-            return_date__isnull=False,
-            appointment_date__isnull=False,
-            return_date__gt=F('appointment_date'),
-        )),
-        overdue=Count('borrow_id', filter=Q(
-            borrow_status_id__flag_is_borrowing=True,
-            appointment_date__lt=today,
-        )),
-    ).order_by('month'):
-        label = row['month'].strftime('%Y-%m') if row['month'] else ''
-        total = row['total'] or 0
-        on_time = row['on_time'] or 0
-        late = row['late'] or 0
-        overdue = row['overdue'] or 0
-        borrow_month_rows.append({
-            'month': label,
-            'total': total,
-            'on_time': on_time,
-            'late': late,
-            'overdue': overdue,
-            'total_change_pct': change_pct(total, prev_borrow['total'] if prev_borrow else None),
-            'on_time_change_pct': change_pct(on_time, prev_borrow['on_time'] if prev_borrow else None),
-            'late_change_pct': change_pct(late, prev_borrow['late'] if prev_borrow else None),
-            'overdue_change_pct': change_pct(overdue, prev_borrow['overdue'] if prev_borrow else None),
-        })
-        prev_borrow = {'total': total, 'on_time': on_time, 'late': late, 'overdue': overdue}
-        if total:
-            borrow_month_chart_rows.append({
-                'month': label,
-                'on_time_rate': round((on_time / total) * 100, 2),
-                'late_rate': round((late / total) * 100, 2),
-                'overdue_rate': round((overdue / total) * 100, 2),
-            })
-        else:
-            borrow_month_chart_rows.append({
-                'month': label,
-                'on_time_rate': 0.0,
-                'late_rate': 0.0,
-                'overdue_rate': 0.0,
-            })
-
-    borrow_late_rows = []
-    for row in borrow_returned_qs.filter(
-        return_date__isnull=False,
-        appointment_date__isnull=False,
-        return_date__gt=F('appointment_date'),
-    ).select_related('borrower', 'documents_id', 'documents_id__loan_id', 'documents_id__contract_id').order_by('-return_date')[:200]:
-        borrow_late_rows.append({
-            'borrower': row.borrower.shop_name if row.borrower else 'Không xác định',
-            'note': row.note or '',
-            'documents_code': row.documents_id.documents_code if row.documents_id else '',
-            'contract_code': row.documents_id.contract_id.contract_code if row.documents_id and row.documents_id.contract_id else '',
-            'loan_code': row.documents_id.loan_id.loan_code if row.documents_id and row.documents_id.loan_id else '',
-            'appointment_date': row.appointment_date,
-            'return_date': row.return_date,
-        })
-
-    borrow_detail_rows = []
-    for row in borrow_base_qs.select_related(
-        'borrower', 'documents_id', 'documents_id__loan_id', 'documents_id__contract_id', 'borrow_status_id'
-    ).order_by('-borrow_date')[:300]:
-        on_time = False
-        late = False
-        if row.return_date and row.appointment_date:
-            on_time = row.return_date <= row.appointment_date
-            late = row.return_date > row.appointment_date
-        borrow_detail_rows.append({
-            'borrower': row.borrower.shop_name if row.borrower else 'Không xác định',
-            'documents_code': row.documents_id.documents_code if row.documents_id else '',
-            'contract_code': row.documents_id.contract_id.contract_code if row.documents_id and row.documents_id.contract_id else '',
-            'loan_code': row.documents_id.loan_id.loan_code if row.documents_id and row.documents_id.loan_id else '',
-            'borrow_date': row.borrow_date,
-            'appointment_date': row.appointment_date,
-            'return_date': row.return_date,
-            'status': row.borrow_status_id.borrow_status_name if row.borrow_status_id else '',
-            'note': row.note or '',
-            'on_time': on_time,
-            'late': late,
-        })
-
-    def build_productivity_payload(start_date, end_date):
-        daily_qs = UserPresenceDaily.objects.filter(work_date__range=[start_date, end_date])
-        total_minutes = daily_qs.aggregate(total=Sum('total_active_minutes')).get('total') or 0
-        active_users = daily_qs.values('user_id').distinct().count()
-        active_days = daily_qs.values('work_date').distinct().count()
-        summary = {
-            'total_minutes': int(total_minutes),
-            'total_hours': round(total_minutes / 60, 2) if total_minutes else 0,
-            'active_users': active_users,
-            'active_days': active_days,
-            'avg_minutes_per_user': round(total_minutes / active_users, 1) if active_users else 0,
-            'avg_minutes_per_day': round(total_minutes / active_days, 1) if active_days else 0,
-            'peak_hour': None,
-            'peak_minutes': 0,
-        }
-        users = list(
-            daily_qs.select_related('user')
-            .values('user__username', 'user__first_name', 'user__last_name', 'user__userprofile__department')
-            .annotate(
-                total_minutes=Sum('total_active_minutes'),
-                active_days=Count('work_date', distinct=True),
-            )
-            .order_by('-total_minutes')
-        )
-
-        hourly_qs = UserPresenceHourly.objects.filter(work_date__range=[start_date, end_date]).values('hour').annotate(
-            total_seconds=Sum('active_seconds'),
-            user_count=Count('user', distinct=True),
-        ).order_by('hour')
-        hour_map = {row['hour']: row for row in hourly_qs}
-        hours = []
-        for hour in range(24):
-            row = hour_map.get(hour, {})
-            minutes = int((row.get('total_seconds') or 0) // 60)
-            hours.append({
-                'hour': hour,
-                'minutes': minutes,
-                'user_count': row.get('user_count') or 0,
-            })
-        if hours:
-            peak_row = max(hours, key=lambda x: x['minutes'])
-            summary['peak_hour'] = peak_row['hour']
-            summary['peak_minutes'] = peak_row['minutes']
-
-        group_qs = UserPresenceHourly.objects.filter(work_date__range=[start_date, end_date]).values(
-            'user__userprofile__department', 'hour'
-        ).annotate(total_seconds=Sum('active_seconds')).order_by('user__userprofile__department', 'hour')
-        group_map = {}
-        for row in group_qs:
-            group_name = row['user__userprofile__department'] or 'Không xác định'
-            group_map.setdefault(group_name, {h: 0 for h in range(24)})
-            group_map[group_name][row['hour']] = int((row['total_seconds'] or 0) // 60)
-        heatmap_rows = []
-        max_minutes = 0
-        for group_name, hour_dict in group_map.items():
-            for h in range(24):
-                max_minutes = max(max_minutes, hour_dict.get(h, 0))
-        for group_name, hour_dict in group_map.items():
-            cells = []
-            for h in range(24):
-                minutes = hour_dict.get(h, 0)
-                if minutes == 0 or max_minutes == 0:
-                    opacity = 0
-                else:
-                    opacity = round(0.15 + (minutes / max_minutes) * 0.65, 2)
-                cells.append({'minutes': minutes, 'opacity': opacity})
-            heatmap_rows.append({'group': group_name, 'cells': cells})
-        heatmap_rows = sorted(heatmap_rows, key=lambda x: x['group'])
-
-        top_hours = sorted(hours, key=lambda x: x['minutes'], reverse=True)[:5]
-        bottom_hours = sorted(hours, key=lambda x: x['minutes'])[:5]
-
-        return summary, users, hours, top_hours, bottom_hours, heatmap_rows
-
-    productivity_summary = {
-        'total_minutes': 0,
-        'total_hours': 0,
-        'active_users': 0,
-        'active_days': 0,
-        'avg_minutes_per_user': 0,
-        'avg_minutes_per_day': 0,
-        'peak_hour': None,
-        'peak_minutes': 0,
-    }
-    productivity_users = []
-    productivity_hours = []
-    productivity_top_hours = []
-    productivity_bottom_hours = []
-    productivity_heatmap_rows = []
-    productivity_suggestions = []
-    productivity_hour_labels = list(range(24))
-
-    if tab == 'productivity':
-        (
-            productivity_summary,
-            productivity_users_all,
-            productivity_hours,
-            productivity_top_hours,
-            productivity_bottom_hours,
-            productivity_heatmap_rows,
-        ) = build_productivity_payload(start_date, end_date)
-        productivity_users = productivity_users_all[:10]
-        active_window = [row for row in productivity_hours if 7 <= row['hour'] <= 20]
-        productivity_top_hours = sorted(active_window, key=lambda x: x['minutes'], reverse=True)[:5]
-        productivity_bottom_hours = sorted(active_window, key=lambda x: x['minutes'])[:5]
+                defaults={"metric_name": item["name"], "target_rate": item["target_rate"], "updated_by": user},
+            )[0]
+            for item in KPI_DEFAULTS
+        ]
+        if request.method == "POST":
+            if request.POST.get("action") == "update_kpi":
+                for setting in kpi_settings:
+                    try:
+                        new_rate = float(request.POST.get(f"target_rate_{setting.metric_code}", ""))
+                    except ValueError:
+                        continue
+                    if 0 <= new_rate <= 100 and new_rate != float(setting.target_rate):
+                        setting.target_rate = new_rate
+                        setting.updated_by = user
+                        setting.save(update_fields=["target_rate", "updated_by", "updated_at"])
+                messages.success(request, "Đã cập nhật KPI.")
+            return redirect(f"{reverse('document_kpi_v2')}?tab=config")
 
     context = {
         **user_context,
-        'user': user,
-        'active_tab': tab,
-        'tab_qs': urlencode({k: v for k, v in request.GET.items() if k != 'tab'}),
-        'start_date': start_date.strftime("%Y-%m-%d"),
-        'end_date': end_date.strftime("%Y-%m-%d"),
-        'month': month_str or '',
-        'folder_type_id': folder_type_id or '',
-        'filter_folder_types': FolderType.objects.filter(is_valid=True).order_by('folder_type_name'),
-        'kpi_settings': kpi_settings,
-        'kpi_targets': kpi_targets,
-        'kpi_labels': kpi_labels,
-        'kpi_on_time_warn': kpi_on_time_warn,
-        'on_time_count': on_time_count,
-        'late_count': late_count,
-        'not_received_count': not_received_issue_original_count,
-        'total_count': total_count,
-        'received_count': received_count,
-        'issue_original_total': issue_original_total,
-        'ratio_percent': ratio_percent,
-        'ratio_numerator': ratio_numerator,
-        'ratio_denominator': ratio_denominator,
-        'shops_breakdown': shops_combined,
-        'region_area_breakdown': region_area_rows,
-        'months_breakdown': month_rows,
-        'months_chart_json': json.dumps(month_chart_rows, cls=DjangoJSONEncoder, ensure_ascii=False),
-        'borrow_months_chart_json': json.dumps(borrow_month_chart_rows, cls=DjangoJSONEncoder, ensure_ascii=False),
-        'total_original_count': total_original_count,
-        'total_issue_count': total_issue_count,
-        'on_time_rate_all': on_time_rate_all,
-        'late_rate_all': late_rate_all,
-        'not_received_rate_all': not_received_rate_all,
-        'original_rate_all': original_rate_all,
-        'issue_rate_all': issue_rate_all,
-        'borrow_total_count': borrow_total_count,
-        'borrow_active_count': borrow_active_count,
-        'borrow_returned_count': borrow_returned_count,
-        'borrow_lost_count': borrow_lost_count,
-        'borrow_overdue_count': borrow_overdue_count,
-        'borrow_overdue_rate': borrow_overdue_rate,
-        'borrow_on_time_count': borrow_on_time_count,
-        'borrow_late_count': borrow_late_count,
-        'borrow_on_time_rate': borrow_on_time_rate,
-        'borrow_pending_request_count': borrow_pending_request_count,
-        'borrow_by_borrower': borrow_by_borrower,
-        'borrow_pivot_rows': borrow_pivot_rows,
-        'borrow_months_breakdown': borrow_month_rows,
-        'borrow_late_rows': borrow_late_rows,
-        'borrow_detail_rows': borrow_detail_rows,
-        'productivity_summary': productivity_summary,
-        'productivity_users': productivity_users,
-        'productivity_hours_json': json.dumps(productivity_hours, cls=DjangoJSONEncoder, ensure_ascii=False),
-        'productivity_top_hours': productivity_top_hours,
-        'productivity_bottom_hours': productivity_bottom_hours,
-        'productivity_heatmap_rows': productivity_heatmap_rows,
-        'productivity_suggestions': productivity_suggestions,
-        'productivity_hour_labels': productivity_hour_labels,
+        "active_tab": tab,
+        "tab_qs": urlencode({k: v for k, v in request.GET.items() if k != "tab"}),
     }
+    if tab == "config":
+        context["kpi_settings"] = kpi_settings
+    elif tab == "api":
+        context.update(api_guide_context(request))
+    else:
+        filters = parse_filters(request.GET)
+        today = timezone.now().date()
+        last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+        presets = [
+            ("30 ngày", today - timedelta(days=30), today),
+            ("Tháng này", today.replace(day=1), today),
+            ("Tháng trước", last_month, today.replace(day=1) - timedelta(days=1)),
+            ("90 ngày", today - timedelta(days=90), today),
+            ("Năm nay", today.replace(month=1, day=1), today),
+        ]
+        keep = {k: v for k, v in (("folder_type_id", filters.folder_type_id), ("region_id", filters.region_id)) if v}
+        context.update({
+            "report": build_report(tab, filters),
+            "filters": filters,
+            "previous": filters.previous,
+            "presets": [
+                {
+                    "label": label,
+                    "query": urlencode({"tab": tab, "start_date": start, "end_date": end, **keep}),
+                    "is_active": (start, end) == (filters.start, filters.end),
+                }
+                for label, start, end in presets
+            ],
+            "has_unit_filters": tab not in ("borrow", "productivity"),
+            "filter_folder_types": FolderType.objects.filter(is_valid=True).order_by("folder_type_name"),
+            "filter_regions": RegionManager.objects.filter(is_active=True).order_by("regionManager_name"),
+        })
     return render(request, "app_documents/app_document_kpi_v2.html", context)
 
 
@@ -7151,25 +6514,8 @@ def export_kpi_shop_detail(request):
         messages.error(request, "Thiếu phòng giao dịch.")
         return redirect("document_kpi_v2")
 
-    start_date_str = request.GET.get("start_date")
-    end_date_str = request.GET.get("end_date")
-    month_str = request.GET.get("month")
-    folder_type_id = request.GET.get("folder_type_id")
-
-    today = timezone.now().date()
-    if month_str:
-        try:
-            year, month = [int(part) for part in month_str.split("-")]
-            last_day = calendar.monthrange(year, month)[1]
-            start_date = datetime(year, month, 1).date()
-            end_date = datetime(year, month, last_day).date()
-        except (ValueError, IndexError):
-            start_date, end_date = parse_dates(start_date_str, end_date_str)
-    else:
-        start_date, end_date = parse_dates(start_date_str, end_date_str)
-
-    start_date = start_date or today.replace(day=1)
-    end_date = end_date or today
+    filters = parse_filters(request.GET)
+    start_date, end_date, folder_type_id = filters.start, filters.end, filters.folder_type_id
 
     qs = Folder.objects.select_related(
         'shop_id',
@@ -7184,7 +6530,7 @@ def export_kpi_shop_detail(request):
         folder_created_date__range=[start_date, end_date],
     ).order_by('folder_created_date')
 
-    if folder_type_id and folder_type_id.isdigit():
+    if folder_type_id:
         qs = qs.filter(folder_type_id=folder_type_id)
 
     response = HttpResponse(content_type="text/csv; charset=utf-8")

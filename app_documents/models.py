@@ -1697,6 +1697,12 @@ class DocumentsDetail(models.Model):
 
 # Intake API: dữ liệu từ hệ thống làm sạch (ví dụ Prefect) được giữ ở staging
 # trước khi ghi vào các bảng nghiệp vụ.  Không lưu token thô trong cơ sở dữ liệu.
+class IntegrationTokenQuerySet(models.QuerySet):
+    def usable(self):
+        """Chưa thu hồi và chưa hết hạn. Token cũ không có hạn vẫn dùng được."""
+        return self.filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now()), is_active=True)
+
+
 class ExternalDocumentIntakeToken(models.Model):
     token_id = models.AutoField(primary_key=True)
     name = models.CharField(max_length=100, unique=True)
@@ -1706,11 +1712,23 @@ class ExternalDocumentIntakeToken(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
+    # Trống = không hết hạn (token Master Data/intake cấp trước đây). Token báo cáo và BI luôn phải có hạn.
+    expires_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name="document_intake_tokens_created")
     revoked_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name="document_intake_tokens_revoked")
+
+    objects = IntegrationTokenQuerySet.as_manager()
+
+    @property
+    def is_expired(self):
+        return bool(self.expires_at and self.expires_at <= timezone.now())
+
+    @property
+    def expires_soon(self):
+        return bool(self.expires_at and self.expires_at <= timezone.now() + timedelta(days=14))
 
     class Meta:
         db_table = "d_ExternalDocumentIntakeToken"

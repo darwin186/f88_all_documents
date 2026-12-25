@@ -1,0 +1,58 @@
+<header class="kpi-lead"><h1>API báo cáo</h1><p>Lấy số liệu thẳng từ Power BI, Excel hoặc script bằng token, không cần kết nối PAM. API chỉ đọc.</p></header>
+<section class="ui-panel ui-stack kpi-guide">
+  <div>
+    <h2>1. Tạo token</h2>
+    <p>Vào <a href="{% url 'master_data_tokens' %}">Quản lý API Token</a>, mục Báo cáo chứng từ. Token chỉ hiện một lần, có thời hạn từ 30 đến 365 ngày. Token cũng ngừng hoạt động khi bị thu hồi hoặc khi người tạo mất quyền admin.</p>
+    <ul>{% for scope, label in api_scopes.items %}<li><code>{{ scope }}</code>: {{ label }}</li>{% endfor %}</ul>
+  </div>
+  <div>
+    <h2>2. Gọi API</h2>
+    <pre>curl -H "Authorization: Bearer &lt;token&gt;" \
+  "{{ api_root }}reports/receive/?start_date=2026-12-01&amp;end_date=2026-12-25"</pre>
+    <p>Danh mục đầy đủ báo cáo, bảng và cột: <code>GET {{ api_root }}</code></p>
+  </div>
+</section>
+<section class="ui-panel kpi-guide">
+  <h2>Số liệu tổng hợp</h2>
+  <p>Cùng công thức với các tab trên trang này. Tham số: <code>start_date</code>, <code>end_date</code> hoặc <code>month=YYYY-MM</code>; tùy chọn <code>folder_type_id</code>, <code>region_id</code>. Bỏ trống ngày thì lấy 30 ngày gần nhất.</p>
+  <div class="ui-table-scroll"><table class="ui-table"><thead><tr><th>Báo cáo</th><th>Đường dẫn</th></tr></thead><tbody>
+    {% for item in api_reports %}<tr><td>{{ item.title }}</td><td><code>/api/reports/v1/reports/{{ item.name }}/</code></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="ui-panel kpi-guide">
+  <h2>Dữ liệu chi tiết từng dòng</h2>
+  <p>Bắt buộc có khoảng ngày, tối đa {{ api_limits.days }} ngày mỗi lần gọi. Tùy chọn <code>shop_code</code>, <code>region_id</code>, <code>folder_type_id</code>, <code>limit</code> (tối đa {{ api_limits.limit }}). Còn dữ liệu thì <code>next_cursor</code> khác null: gọi lại với <code>cursor=&lt;next_cursor&gt;</code>. Thêm <code>format=csv</code> để tải một file, tối đa {{ api_limits.csv }} dòng.</p>
+  <div class="ui-table-scroll"><table class="ui-table"><thead><tr><th>Bảng</th><th>Đường dẫn</th><th>Lọc theo</th><th>Cột</th></tr></thead><tbody>
+    {% for item in api_datasets %}<tr><td>{{ item.title }}</td><td><code>/api/reports/v1/datasets/{{ item.name }}/</code></td><td>{{ item.date_label }}</td><td class="kpi-fields">{{ item.fields|join:', ' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="ui-panel kpi-guide">
+  <h2>Kéo bảng về database BI</h2>
+  <p>Dùng khi cần bản sao các bảng trong một PostgreSQL khác. Lần đầu lấy toàn bộ, các lần sau chỉ lấy dòng mới, dòng đã sửa và xóa dòng nguồn đã xóa. Cần token có quyền <code>tables:read</code>, chỉ Super Admin tạo được.</p>
+  <pre>pip install requests psycopg2-binary
+$env:BI_API_URL = "{{ api_root }}"
+$env:BI_API_TOKEN = "&lt;token&gt;"
+$env:BI_TARGET_DSN = "postgresql://user:pass@host:5432/bi"
+python bi_sync.py --every 300</pre>
+  <p>Script nằm ở <code>scripts/bi_sync.py</code>, tự tạo bảng trong schema <code>f88_documents</code>. Danh sách bảng và cột: <code>GET {{ api_root }}tables/</code>. Mật khẩu và token không bao giờ được trả ra.</p>
+</section>
+<section class="ui-panel kpi-guide">
+  <h2>Excel và Power BI (Power Query)</h2>
+  <p>Dữ liệu, Lấy dữ liệu, Truy vấn trống, Trình soạn thảo nâng cao; khi được hỏi cách đăng nhập thì chọn Ẩn danh (Anonymous). Đoạn mã tự lấy hết các trang. Token nằm trong file, nên chỉ chia sẻ file với người được phép xem dữ liệu.</p>
+  <pre>let
+  Token = "&lt;token&gt;",
+  Get = (cursor) =&gt; Json.Document(Web.Contents("{{ api_root }}", [
+    RelativePath = "datasets/folders/",
+    Query = [start_date = "2026-12-01", end_date = "2026-12-25", limit = "1000"]
+            &amp; (if cursor = null then [] else [cursor = Text.From(cursor)]),
+    Headers = [Authorization = "Bearer " &amp; Token]])),
+  Pages = List.Generate(() =&gt; Get(null), each _ &lt;&gt; null,
+    each if [next_cursor] = null then null else Get([next_cursor]), each [results]),
+  Rows = Table.FromRecords(List.Combine(Pages))
+in
+  Rows</pre>
+</section>
+<section class="ui-panel kpi-guide">
+  <h2>Mã lỗi</h2>
+  <p>Lỗi trả JSON gồm <code>error</code> và <code>message</code>. 400: tham số sai. 401: thiếu token, token sai, đã thu hồi hoặc hết hạn. 403: token thiếu quyền hoặc người tạo không còn là admin. 404: không có báo cáo hoặc bảng đó.</p>
+</section>

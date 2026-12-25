@@ -1,8 +1,9 @@
 {% extends 'app_documents/base_app_documents_v2.html' %}
-{% load humanize %}
+{% load humanize static %}
 {% block title %}Chỉ tiêu chứng từ · Xuất dữ liệu{% endblock %}
 {% block top_nav %}{% include 'app_documents/components/top_nav_v2.html' %}{% endblock %}
 {% block main_extra_class %}pt-14{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/ui-workspace.css' %}?v=20261225-1">{% endblock %}
 {% block content %}
 {% include 'app_documents/components/kpi_styles.html' %}
 <style>
@@ -11,7 +12,7 @@
   .raw-filter-grid.is-expanded .raw-filter-cell { grid-column: span 2; }
 </style>
 <div class="max-w-7xl lg:max-w-8xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-2 lg:px-3 space-y-4 mt-5">
-  {% include 'app_documents/components/kpi_subnav.html' %}
+  <div class="ui-workspace">{% include 'app_documents/components/kpi_subnav.html' %}</div>
   <form method="get" action="{% url 'document_raw_export' %}" id="raw-report-filters" class="space-y-4" x-data="{ expanded: {{ filters_expanded|yesno:'true,false' }} }">
     <div class="filter-bar rounded-2xl border border-gray-100 bg-white shadow-sm p-3 space-y-3">
       <div class="flex items-center justify-between gap-2">

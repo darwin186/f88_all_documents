@@ -363,6 +363,8 @@ Trang: `/chi-tieu-chung-tu-v2` (admin).
 - KPI dùng `DocumentKpiSetting` với các metric được bật.
 - Báo cáo theo: PGD, vùng/khu vực, theo tháng.
 - Hỗ trợ export dữ liệu chi tiết.
+- Các tab: Tổng quan, Nhận, Chất lượng, Phản hồi lỗi, Mượn, Thất lạc, Năng suất, Xuất dữ liệu, API báo cáo, Cấu hình KPI.
+- Số liệu của trang và API cùng tính ở `app_documents/kpi_reports.py`. Công thức: [docs/kpi-reports.md](docs/kpi-reports.md).
 
 #### 6.5 Mượn chứng từ (Borrow Request v2)
 Trang: `/yeu-cau-muon-chung-tu-v2`.
@@ -388,6 +390,8 @@ Base: `app_documents/templates/app_documents/base_app_documents_v2.html`.
 - `POST /api/package/create-v2/` tạo thùng v2
 - `POST /api/borrow-requests/` tạo BorrowRequest từ hệ thống khác (API key)
 - `POST /api/heartbeat/` ping online user
+- `GET /api/reports/v1/` báo cáo và dữ liệu chứng từ chỉ đọc bằng token, xem [docs/report-api.md](docs/report-api.md)
+- `GET /api/reports/v1/tables/` kéo bảng về database BI bằng `scripts/bi_sync.py`, xem [docs/bi-table-sync.md](docs/bi-table-sync.md)
 
 ### 9) Online user / đo thời gian làm việc
 - Model: `UserPresenceDaily` (f_UserPresenceDaily)

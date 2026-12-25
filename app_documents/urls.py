@@ -5,6 +5,7 @@ from . import views
 from . import intake_api
 from . import master_data
 from . import raw_reports
+from . import bi_tables, report_api
 
 urlpatterns = [
     path('master-data/', master_data.catalog_page, name='master_data'),
@@ -19,6 +20,15 @@ urlpatterns = [
     path('master-data/jobs/<int:job_id>/download/', master_data.catalog_job_download, name='master_data_job_download'),
     path('master-data/tokens/create/', master_data.create_shop_token, name='master_data_token_create'),
     path('master-data/api-docs/', master_data.api_docs, name='master_data_api_docs'),
+    path('master-data/tokens/create-report/', report_api.create_report_token, name='report_token_create'),
+    # API chỉ đọc cho báo cáo (token quyền reports:read / reports:rows:read).
+    path('api/reports/v1/', report_api.catalog, name='report_api_catalog'),
+    path('api/reports/v1/reports/<slug:name>/', report_api.report, name='report_api_report'),
+    path('api/reports/v1/datasets/<slug:name>/', report_api.dataset, name='report_api_dataset'),
+    # Kéo bảng về database BI (token quyền tables:read, chỉ Super Admin cấp).
+    path('api/reports/v1/tables/', bi_tables.tables, name='bi_tables'),
+    path('api/reports/v1/tables/<slug:name>/', bi_tables.table_rows, name='bi_table_rows'),
+    path('api/reports/v1/tables/<slug:name>/keys/', bi_tables.table_keys, name='bi_table_keys'),
     path('api/master-data/v1/shops/', master_data.shops_api, name='master_data_shops_api'),
     path('api/master-data/v1/shops/<int:shop_id>/', master_data.shop_api, name='master_data_shop_api'),
     path("", views.home_view, name="home"), 

@@ -42,7 +42,7 @@ def catalog_auth(view):
             if not authorization.lower().startswith("bearer "):
                 return JsonResponse({"error": "invalid_token"}, status=401)
             raw = authorization[7:].strip()
-            token = ExternalDocumentIntakeToken.objects.select_related("created_by").filter(token_hash=hashlib.sha256(raw.encode()).hexdigest(), is_active=True).first()
+            token = ExternalDocumentIntakeToken.objects.usable().select_related("created_by").filter(token_hash=hashlib.sha256(raw.encode()).hexdigest()).first()
             if not token or not token.created_by or not token.created_by.is_active:
                 return JsonResponse({"error": "invalid_token"}, status=401)
             required = SHOP_WRITE if request.method == "PATCH" else SHOP_READ
@@ -362,10 +362,12 @@ def api_docs(request):
 @admin_only
 @require_http_methods(["GET"])
 def tokens_page(request):
+    from .report_api import DEFAULT_TOKEN_DAYS, TOKEN_DAYS  # report_api đã import module này
     response = render(request, "app_documents/master_data_tokens.html", {
         **get_user_context(request.user),
         "integration_tokens": ExternalDocumentIntakeToken.objects.select_related("created_by").order_by("-created_at"),
         "gddb_tokens": CollateralRegistrationApiToken.objects.select_related("owner").order_by("-created_at"),
+        "report_token_days": TOKEN_DAYS, "report_token_default_days": DEFAULT_TOKEN_DAYS,
         "owners": get_user_model().objects.filter(is_active=True).order_by("username") if request.user.is_superuser else [],
         "new_token": request.session.pop("master_data_new_token", None) or request.session.pop("document_intake_new_token", None) or request.session.pop("gddb_new_api_token", None),
     })

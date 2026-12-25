@@ -653,10 +653,10 @@ class CollateralRegistrationHolidayAdmin(admin.ModelAdmin):
 
 @admin.register(ExternalDocumentIntakeToken)
 class ExternalDocumentIntakeTokenAdmin(admin.ModelAdmin):
-    list_display = ("name", "token_prefix", "scopes", "is_active", "last_used_at", "created_at", "revoked_at")
+    list_display = ("name", "token_prefix", "scopes", "is_active", "expires_at", "last_used_at", "created_at", "revoked_at")
     search_fields = ("name", "token_prefix")
     list_filter = ("is_active",)
-    readonly_fields = ("token_hash", "token_prefix", "created_at", "last_used_at", "revoked_at")
+    readonly_fields = ("token_hash", "token_prefix", "created_at", "last_used_at", "expires_at", "revoked_at")
 
 
 @admin.register(ExternalDocumentIntakeBatch)

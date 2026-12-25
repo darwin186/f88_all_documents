@@ -1,0 +1,21 @@
+/* Trang Chỉ tiêu chứng từ: phần khung. Biểu đồ và thẻ số nằm ở ui-charts.css. */
+.kpi-page { margin-top: 20px; }
+.kpi-lead h1 { margin: 0; color: #111827; font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
+.kpi-lead p { max-width: 90ch; margin: 4px 0 0; color: #4b5563; font-size: 13px; line-height: 1.5; }
+.kpi-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.kpi-filters .ui-field { width: 170px; }
+/* ui-workspace đặt min-height 34px cho mọi input trong .ui-field, làm ô ngày cao hơn ô chọn 8px. */
+.kpi-filters .ui-field .ui-date .ui-date-field .ui-date-input { min-height: 0; height: 26px; padding: 0; }
+.kpi-presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; }
+.kpi-presets .uc-chip { display: inline-flex; align-items: center; }
+.kpi-compare { flex-basis: 100%; margin: -4px 0 0; color: #6b7280; font-size: 11px; }
+.kpi-guide { font-size: 12px; }
+.kpi-guide p, .kpi-guide ul { max-width: 100ch; margin: 0 0 10px; color: #4b5563; }
+.kpi-guide ul { padding-left: 18px; list-style: disc; }
+.kpi-guide a { color: #047857; font-weight: 600; }
+.kpi-guide code, .kpi-guide pre { font-family: var(--ui-font-code, monospace); font-size: 11px; }
+.kpi-guide code { overflow-wrap: anywhere; }
+.kpi-guide pre { margin: 0 0 10px; padding: 14px 16px; overflow-x: auto; border-radius: 12px; background: #f3f4f6; color: #111827; line-height: 1.6; }
+.kpi-fields { min-width: 320px; overflow-wrap: anywhere; }
+.kpi-warn { margin: 8px 0 0; }
+@media (max-width: 760px) { .kpi-filters .ui-field { flex: 1 1 45%; width: auto; } }

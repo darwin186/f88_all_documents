@@ -43,7 +43,7 @@ def _token(request, required_scope):
     if not value:
         return None
     digest = hashlib.sha256(value.encode()).hexdigest()
-    token = ExternalDocumentIntakeToken.objects.filter(token_hash=digest, is_active=True).first()
+    token = ExternalDocumentIntakeToken.objects.usable().filter(token_hash=digest).first()
     if not token or not hmac.compare_digest(token.token_hash, digest):
         return None
     if required_scope not in token.scopes:

@@ -28,6 +28,7 @@ Bộ quy chuẩn UI dùng chung cho **toàn dự án** (`app_admindocuments`, `a
 | Table | 🟡 Mới — áp dụng cho Kiểm bản mềm | [components/workspace.md](components/workspace.md) |
 | Form field | 🟡 Mới — áp dụng cho Kiểm bản mềm | [components/workspace.md](components/workspace.md) |
 | Paginator (phân trang, cảm hứng Giấy hành chính) | 🟡 Mới — CSS/template dùng chung, chưa migrate màn cũ | [components/pagination.md](components/pagination.md) · [demo](demo/pagination.html) |
+| Chart (biểu đồ, thẻ số, bảng số) | 🟡 Mới — áp dụng cho Chỉ tiêu chứng từ | [components/chart.md](components/chart.md) |
 | Modal / Drawer | ⚪ Chưa làm | — |
 
 Trạng thái: ⚪ chưa làm → 🟡 draft (spec xong, code chưa migrate) → 🟢 stable (CSS dùng chung đã có, template đã migrate).
