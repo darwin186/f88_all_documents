@@ -137,6 +137,15 @@
     display: none;
   }
 
+  /* Kênh gửi thông báo: logo Gapo / Email. Logo mờ + không bấm được khi người nhận chưa có kênh đó. */
+  .parcel-channels { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
+  .parcel-channels-label { font-size: 11px; font-weight: 600; color: #64748b; white-space: nowrap; }
+  .parcel-channel { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; transition: transform .15s, opacity .15s, filter .15s; }
+  .parcel-channel svg { width: 24px; height: 24px; display: block; }
+  .parcel-channel:not(:disabled):hover { transform: translateY(-1px) scale(1.06); }
+  .parcel-channel:focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
+  .parcel-channel:disabled { cursor: not-allowed; opacity: .45; }
+  .parcel-channel[data-unavailable] { opacity: .28; filter: grayscale(1); }
   .parcel-safe-text {
     overflow-wrap: anywhere;
     word-break: break-word;

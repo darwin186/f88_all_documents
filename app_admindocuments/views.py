@@ -1,6 +1,8 @@
 import logging
+import math
 import os
 import uuid
+from types import SimpleNamespace
 from datetime import datetime, date, timedelta
 from io import BytesIO
 from functools import wraps
@@ -758,6 +760,7 @@ def _selected_parcels_from_request(request):
             "recipient_directory",
             "recipient_user",
             "recipient_user__userprofile",
+            "receive_location",
             "status",
         ).filter(pk__in=selected_ids)
     )
@@ -774,7 +777,67 @@ def _selected_parcels_for_group(request):
     return parcels
 
 
-def _send_parcel_group_notification_now(parcels, request_user, request):
+def _parcel_recipient_email(parcel_receipt):
+    """Email người nhận: lấy từ danh bạ, không có thì từ tài khoản người dùng."""
+    directory = getattr(parcel_receipt, "recipient_directory", None)
+    email = (getattr(directory, "email", "") or "").strip()
+    if not email and getattr(parcel_receipt, "recipient_user", None):
+        email = (parcel_receipt.recipient_user.email or "").strip()
+    return email
+
+
+PARCEL_NOTIFY_CHANNELS = {"gapo": "Gapo", "email": "Email"}
+
+
+def _send_parcel_group_email(parcels, email, confirm_url):
+    """Gửi email thông báo nhận bưu kiện qua Microsoft Graph (dịch vụ có sẵn của app_document_campaigns)."""
+    from django.utils.html import escape
+    from app_document_campaigns.services.microsoft_graph_email import (
+        MicrosoftGraphConfigurationError,
+        MicrosoftGraphTransportError,
+        send_message,
+    )
+
+    first = parcels[0]
+    name = (first.recipient_name or _parcel_recipient_display(first) or "bạn").strip()
+    location = getattr(first, "receive_location", None)
+    rows = "".join(
+        "<tr>"
+        f"<td style='padding:8px 12px;border-top:1px solid #eee'>{escape(p.tracking_code or p.document_number or '-')}</td>"
+        f"<td style='padding:8px 12px;border-top:1px solid #eee'>{escape(p.sender_unit or '-')}</td>"
+        f"<td style='padding:8px 12px;border-top:1px solid #eee'>{escape(p.get_parcel_type_display())}</td>"
+        "</tr>"
+        for p in parcels
+    )
+    where = f"<p style='margin:0 0 16px;color:#555'>Nhận tại: <b>{escape(location.name)}</b></p>" if location else ""
+    html = (
+        "<div style='font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#111;max-width:560px'>"
+        f"<p style='margin:0 0 12px'>Chào {escape(name)},</p>"
+        f"<p style='margin:0 0 12px'>Bạn có <b>{len(parcels)} bưu kiện</b> đang chờ nhận tại lễ tân.</p>"
+        f"{where}"
+        "<table style='border-collapse:collapse;width:100%;margin:0 0 20px;font-size:13px'>"
+        "<tr style='background:#f4f6f5;text-align:left'><th style='padding:8px 12px'>Mã</th>"
+        "<th style='padding:8px 12px'>Nơi gửi</th><th style='padding:8px 12px'>Loại</th></tr>"
+        f"{rows}</table>"
+        f"<p style='margin:0 0 20px'><a href='{escape(confirm_url)}' style='display:inline-block;padding:12px 22px;"
+        "border-radius:10px;background:#00844a;color:#fff;text-decoration:none;font-weight:600'>Xác nhận đã nhận</a></p>"
+        "<p style='margin:0;color:#777;font-size:12px'>Bấm xác nhận sau khi bạn đã nhận bưu kiện trực tiếp từ lễ tân.</p>"
+        "</div>"
+    )
+    try:
+        send_message({
+            "to": [email],
+            "subject": f"Bạn có {len(parcels)} bưu kiện chờ nhận tại lễ tân",
+            "body": {"content_type": "html", "content": html},
+        })
+    except (MicrosoftGraphConfigurationError, MicrosoftGraphTransportError) as exc:
+        raise NotificationSendError(f"Gửi email thất bại: {exc}") from exc
+    return (
+        f"[Email {email}] Bạn có {len(parcels)} bưu kiện chưa được nhận. Xác nhận: {confirm_url}"
+    )
+
+
+def _send_parcel_group_notification_now(parcels, request_user, request, channel="gapo"):
     if not parcels:
         raise ValueError("Không có bưu kiện để gửi thông báo.")
     invalid_statuses = [
@@ -784,6 +847,21 @@ def _send_parcel_group_notification_now(parcels, request_user, request):
         raise ValueError("Chỉ gửi thông báo cho các bưu kiện chưa xác nhận.")
 
     first = parcels[0]
+    if channel == "email":
+        email = _parcel_recipient_email(first)
+        if not email:
+            raise ValueError(f"{_parcel_recipient_display(first) or 'Người nhận'} chưa có email.")
+        batch = _create_parcel_notification_batch(parcels, request_user)
+        confirm_url = _build_parcel_batch_confirmation_url(request, batch.token)
+        try:
+            message = _send_parcel_group_email(parcels, email, confirm_url)
+        except NotificationSendError:
+            batch.delete()
+            raise
+        # Lịch nhắc lại hiện chạy qua Gapo nên không đặt cho kênh email.
+        _mark_parcel_batch_sent(batch, parcels, message, request_user, channel)
+        return batch, None, ""
+
     receiver_id = _parcel_recipient_receiver_id(first)
     if not receiver_id:
         raise ValueError("Người nhận chưa có GAPO ID.")
@@ -944,6 +1022,17 @@ def _send_parcel_group_notification_now(parcels, request_user, request):
     except NotificationSendError:
         # Keep dynamic message flow resilient even when web_url fallback fails.
         pass
+    _mark_parcel_batch_sent(batch, parcels, message, request_user, channel)
+    reminder_error = ""
+    try:
+        _schedule_parcel_batch_reminder(batch, parcels, request_user, request, confirm_url=confirm_url)
+    except Exception as exc:
+        reminder_error = str(exc)
+    return batch, response, reminder_error
+
+
+def _mark_parcel_batch_sent(batch, parcels, message, request_user, channel="gapo"):
+    """Đánh dấu lô đã gửi và chuyển các kiện sang 'đã thông báo' (dùng chung cho Gapo và Email)."""
     now = timezone.now()
     batch.message_text = message
     batch.status = AdmParcelNotificationBatch.Status.SENT
@@ -960,12 +1049,7 @@ def _send_parcel_group_notification_now(parcels, request_user, request):
             "updated_at",
         ]
     )
-    reminder_error = ""
-    try:
-        _schedule_parcel_batch_reminder(batch, parcels, request_user, request, confirm_url=confirm_url)
-    except Exception as exc:
-        reminder_error = str(exc)
-
+    channel_label = PARCEL_NOTIFY_CHANNELS.get(channel, channel)
     for parcel in parcels:
         previous_status = parcel.status_id
         parcel.notified_at = now
@@ -979,10 +1063,9 @@ def _send_parcel_group_notification_now(parcels, request_user, request):
             actor=request_user,
             from_status=previous_status,
             to_status=parcel.status_id,
-            note=f"Đã gửi thông báo nhận theo lô #{batch.id}.",
-            metadata={"batch_id": batch.id, "parcel_count": len(parcels)},
+            note=f"Đã gửi thông báo nhận theo lô #{batch.id} qua {channel_label}.",
+            metadata={"batch_id": batch.id, "parcel_count": len(parcels), "channel": channel},
         )
-    return batch, response, reminder_error
 
 
 def _send_parcel_notification_now(parcel_receipt, request_user, request):
@@ -1383,6 +1466,9 @@ def _build_parcel_recipient_groups(parcel_receipts, *, split_by_day=False, reque
         group["status_tone"] = "notified" if group["notified_count"] else "received"
         group["supports_batch_actions"] = True
         group["has_unassigned"] = any(parcel.is_unassigned for parcel in group["parcels"])
+        # Kênh thông báo khả dụng: sáng logo Gapo / Email khi ít nhất một người nhận trong nhóm có kênh đó.
+        group["has_gapo"] = any(_parcel_recipient_receiver_id(parcel) for parcel in group["parcels"])
+        group["has_email"] = any(_parcel_recipient_email(parcel) for parcel in group["parcels"])
         # Dữ liệu cho header thẻ nhóm (dạng accordion): tách tên / mã NV, đếm theo trạng thái,
         # và số ngày kiện cũ nhất đã nằm chờ để lễ tân ưu tiên.
         first_parcel = group["parcels"][0]
@@ -1874,6 +1960,62 @@ def _import_parcel_recipient_batch(batch):
     return batch
 
 
+HUB_SHORT_TITLES = {
+    "document": ["Văn bản", "hành chính"],
+    "paper": ["Giấy tờ", "hành chính"],
+    "product": ["Văn bản", "phát triển SP"],
+    "incoming": ["Công văn", "đến"],
+    "parcel": ["Bưu kiện", "đến"],
+}
+
+
+def _attach_hub_slices(workflows, outer=200, inner=78, pop=16, view=280):
+    """Toạ độ SVG cho bánh nghiệp vụ: mỗi nghiệp vụ là một miếng, bắt đầu từ đỉnh, theo chiều kim đồng hồ.
+
+    ``view`` là nửa cạnh viewBox (viewBox = -view -view 2*view 2*view); menu đặt theo % của khung này.
+    """
+    count = len(workflows)
+    if not count:
+        return
+    step = 360 / count
+    label_r = (outer + inner) / 2 + 6
+
+    def point(radius, degrees):
+        rad = math.radians(degrees)
+        return radius * math.cos(rad), radius * math.sin(rad)
+
+    for index, workflow in enumerate(workflows):
+        start = -90 + index * step
+        end = start + step
+        mid = start + step / 2
+        large = 1 if step > 180 else 0
+        ox0, oy0 = point(outer, start)
+        ox1, oy1 = point(outer, end)
+        ix1, iy1 = point(inner, end)
+        ix0, iy0 = point(inner, start)
+        lx, ly = point(label_r, mid)
+        # Menu neo ở mép ngoài; miếng gần như thẳng đứng thì neo ở góc lệch sang phải để menu không đè miếng.
+        anchor = mid
+        if abs(math.cos(math.radians(mid))) < 0.3:
+            anchor = start if math.cos(math.radians(start)) > math.cos(math.radians(end)) else end
+        mx, my = point(outer + 10, anchor)
+        dx, dy = point(pop, mid)
+        workflow["slice"] = {
+            "path": (f"M{ox0:.2f} {oy0:.2f}A{outer} {outer} 0 {large} 1 {ox1:.2f} {oy1:.2f}"
+                     f"L{ix1:.2f} {iy1:.2f}A{inner} {inner} 0 {large} 0 {ix0:.2f} {iy0:.2f}Z"),
+            "dx": f"{dx:.2f}",
+            "dy": f"{dy:.2f}",
+            "label_x": f"{lx:.2f}",
+            "label_y": f"{ly:.2f}",
+            "icon_x": f"{lx - 11:.2f}",
+            "icon_y": f"{ly - 34:.2f}",
+            "lines": HUB_SHORT_TITLES.get(workflow["key"], [workflow["title"]]),
+            "menu_left": f"{(mx + view) / (2 * view) * 100:.2f}",
+            "menu_top": f"{(my + view) / (2 * view) * 100:.2f}",
+            "side": "right" if math.cos(math.radians(anchor)) >= -0.01 else "left",
+        }
+
+
 @login_required
 def workflow_hub(request):
     can_manage_documents = _has_admin_docs_access(request.user)
@@ -1903,6 +2045,7 @@ def workflow_hub(request):
             tab = "admin" if workflow["key"] == "document" else "paper"
             workflow["counter_url"] = f"{reverse('admindocuments:admindocuments_counters')}?tab={tab}"
             workflow["counter_label"] = "Số hiệu văn bản hành chính" if tab == "admin" else "Số hiệu giấy tờ hành chính"
+    _attach_hub_slices(workflows)
     return render(request, "admindocuments/workflow_hub.html", {
         "workflows": workflows,
         "has_admin_docs_access": can_manage_documents,
@@ -3165,6 +3308,10 @@ def parcel_receipt_send_group_notification(request):
     if not _has_incoming_dispatch_create_access(request.user):
         messages.error(request, "Bạn không có quyền gửi thông báo.")
         return render(request, "403.html", status=403)
+    channel = (request.POST.get("channel") or "gapo").strip()
+    if channel not in PARCEL_NOTIFY_CHANNELS:
+        channel = "gapo"
+    channel_label = PARCEL_NOTIFY_CHANNELS[channel]
     try:
         parcels = _selected_parcels_from_request(request)
         grouped_parcels = {}
@@ -3176,7 +3323,7 @@ def parcel_receipt_send_group_notification(request):
         for group_parcels in grouped_parcels.values():
             try:
                 batch, _, reminder_error = _send_parcel_group_notification_now(
-                    group_parcels, request.user, request
+                    group_parcels, request.user, request, channel=channel
                 )
             except (ValueError, NotificationSendError) as exc:
                 errors.append(str(exc))
@@ -3193,12 +3340,12 @@ def parcel_receipt_send_group_notification(request):
                 batch = batches[0]
                 messages.success(
                     request,
-                    f"Đã gửi thông báo cho {batch.parcel_count} bưu kiện của {batch.recipient_name or 'người nhận'}.",
+                    f"Đã gửi {channel_label} cho {batch.parcel_count} bưu kiện của {batch.recipient_name or 'người nhận'}.",
                 )
             else:
                 messages.success(
                     request,
-                    f"Đã gửi thông báo cho {total_parcels} bưu kiện của {len(batches)} người nhận.",
+                    f"Đã gửi {channel_label} cho {total_parcels} bưu kiện của {len(batches)} người nhận.",
                 )
         if reminder_warnings:
             messages.warning(
@@ -3363,10 +3510,26 @@ def parcel_receipt_confirm(request, token: str):
             )
             messages.success(request, "Đã xác nhận nhận hàng và hoàn tất bưu kiện.")
             return redirect(request.path)
+    # Dùng chung giao diện hộp quà + kệ với link theo lô (/pb/): kệ chỉ có một kiện.
+    is_done = parcel_receipt.status_id in {"pkg_processing", "pkg_done"}
+    parcel_receipt.is_done = is_done
+    shelf = SimpleNamespace(
+        token=parcel_receipt.confirmation_token,
+        recipient_name=_parcel_recipient_display(parcel_receipt),
+        recipient_department=parcel_receipt.recipient_department,
+        status="confirmed" if is_done else "sent",
+        confirmed_at=parcel_receipt.confirmed_at,
+    )
     return render(
         request,
-        "admindocuments/parcel_receipt_confirm.html",
-        {"parcel": parcel_receipt},
+        "admindocuments/parcel_batch_confirm.html",
+        {
+            "batch": shelf,
+            "parcel": parcel_receipt,
+            "parcels": [parcel_receipt],
+            "pending_count": 0 if is_done else 1,
+            "done_count": 1 if is_done else 0,
+        },
     )
 
 
@@ -3389,6 +3552,7 @@ def parcel_batch_confirm(request, token: str):
             "batch": batch,
             "parcels": parcels,
             "pending_count": sum(1 for p in parcels if not p.is_done),
+            "done_count": sum(1 for p in parcels if p.is_done),
         }
 
     if request.method == "POST":

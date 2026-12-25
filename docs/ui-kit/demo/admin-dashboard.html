@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Tổng quan hành chính</title>
+<!-- Bản thiết kế để duyệt, SỐ LIỆU MINH HỌA sinh bằng JS, không nối database. Mở trực tiếp bằng trình duyệt. -->
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="../../../static/css/ui-kit.css">
+<link rel="stylesheet" href="../../../app_admindocuments/static/admindocuments/css/documents_v2.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #f5f6f8; color: #1f2937; font: 400 11px/1.5 "Inter", "SF Pro Text", "Helvetica Neue", Arial, sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  button { font: inherit; color: inherit; }
+  .mock-nav { position: sticky; top: 0; z-index: 30; background: #fffffff2; border-bottom: 1px solid #e5e7eb; }
+  .mock-nav > div { max-width: 1500px; margin: 0 auto; padding: 11px 24px; display: flex; align-items: center; gap: 20px; }
+  .mock-nav img { height: 28px; display: block; }
+  .mock-note { margin-left: auto; padding: 4px 10px; border-radius: 6px; background: #fffbeb; color: #92400e; font-size: 10px; font-weight: 600; white-space: nowrap; }
+  main.mock-main { padding: 22px 24px 40px; }
+
+  /* ---- Dashboard ---- */
+  .adm-dash { --late: #e08a00; --ok: #00844a; }
+  .adm-dash :focus-visible { outline: 2px solid #00844a; outline-offset: 2px; }
+  .adm-dash-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .adm-dash-head h1 { font-size: 18px; line-height: 1.3; font-weight: 600; color: #111827; margin-right: auto; }
+  .adm-dash-head h1 span { margin-left: 8px; font-size: 11px; font-weight: 400; color: #6b7280; }
+  .adm-dash-head .ui-select { width: 170px; }
+  .adm-dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start; }
+  .adm-dash-col { display: grid; gap: 16px; min-width: 0; }
+  .adm-dash-panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; min-width: 0; }
+  .adm-dash-title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #111827; }
+
+  /* Việc cần xử lý: chọn ô nào, bảng bên dưới hiện đúng nhóm đó */
+  .adm-dash-queue { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid #e5e7eb; }
+  .adm-dash-cell { position: relative; display: flex; flex-direction: column; min-height: 118px; padding: 15px 14px 13px; border: 0; border-left: 1px solid #f3f4f6; background: none; text-align: left; cursor: pointer; transition: background .15s; }
+  .adm-dash-cell:first-child { border-left: 0; border-top-left-radius: 11px; }
+  .adm-dash-cell:last-child { border-top-right-radius: 11px; }
+  .adm-dash-cell:hover { background: #f9fafb; }
+  .adm-dash-cell[aria-selected=true] { background: #ecfdf5; }
+  .adm-dash-cell[aria-selected=true]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #00844a; }
+  .adm-dash-cell b { font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; color: #111827; }
+  .adm-dash-cell.is-zero b { color: #9ca3af; }
+  .adm-dash-cell .name { margin-top: 5px; color: #374151; font-weight: 500; line-height: 1.4; }
+  .adm-dash-cell .age { margin-top: auto; padding-top: 6px; color: #6b7280; font-size: 10px; }
+  .adm-dash-cell .age.late { color: #92400e; font-weight: 500; }
+  .adm-dash-table-wrap { position: relative; overflow-x: auto; }
+  .adm-dash-table { width: 100%; min-width: 660px; border-collapse: collapse; font-family: var(--ui-font-table, "Be Vietnam Pro", "Inter", Arial, sans-serif); font-size: 11px; }
+  .adm-dash-table th { padding: 10px 12px; text-align: left; font-size: 10px; font-weight: 600; color: #6b7280; white-space: nowrap; }
+  .adm-dash-table td { padding: 0 12px; height: 45px; border-top: 1px solid #f3f4f6; }
+  .adm-dash-table th:first-child, .adm-dash-table td:first-child { padding-left: 16px; }
+  .adm-dash-table th:last-child, .adm-dash-table td:last-child { padding-right: 16px; text-align: right; }
+  .adm-dash-table tbody tr:hover { background: #f9fafb; }
+  .adm-dash-table .main { display: block; max-width: 330px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: #1f2937; }
+  .adm-dash-table .sub { display: block; color: #6b7280; font-size: 10px; }
+  .adm-dash-table .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .adm-dash-table .num.late { color: #92400e; font-weight: 600; }
+  .adm-dash-table .none { color: #6b7280; }
+  .adm-dash-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-top: 1px solid #f3f4f6; color: #6b7280; }
+  .adm-dash-link { border: 0; background: none; padding: 4px 0; color: #047857; font-weight: 600; cursor: pointer; }
+  .adm-dash-link:hover { text-decoration: underline; }
+  .adm-dash-empty { padding: 56px 16px; text-align: center; color: #6b7280; }
+  .adm-dash-empty strong { display: block; color: #1f2937; font-size: 12px; font-weight: 600; }
+
+  /* Đang nằm ở đâu */
+  .adm-dash-flow { padding: 15px 16px 14px; }
+  .adm-dash-legend { display: flex; gap: 12px; margin-left: auto; font-size: 10px; font-weight: 400; color: #6b7280; }
+  .adm-dash-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--c); }
+  .adm-dash-lane + .adm-dash-lane { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f3f4f6; }
+  .adm-dash-lane h3 { display: flex; justify-content: space-between; margin: 0 0 4px; font-size: 11px; font-weight: 600; color: #374151; }
+  .adm-dash-lane h3 span { font-weight: 400; font-size: 10px; color: #6b7280; }
+  .adm-dash-flow > .adm-dash-title { margin-bottom: 12px; }
+  .adm-dash-stage { display: grid; grid-template-columns: 104px minmax(0, 1fr) 28px; align-items: center; gap: 10px; min-height: 29px; }
+  .adm-dash-stage .bar { display: flex; gap: 2px; height: 12px; }
+  .adm-dash-stage .bar i { height: 100%; min-width: 3px; }
+  .adm-dash-stage .bar i:last-child { border-radius: 0 4px 4px 0; }
+  .adm-dash-stage .total { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Hoạt động trong kỳ */
+  .adm-dash-act-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; }
+  .adm-dash-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: #f3f4f6; }
+  .adm-dash-seg button { border: 0; border-radius: 6px; padding: 5px 11px; background: none; color: #4b5563; font-size: 10px; font-weight: 500; cursor: pointer; }
+  .adm-dash-seg button[aria-pressed=true] { background: #fff; color: #047857; font-weight: 600; box-shadow: 0 1px 2px #11182718; }
+  .adm-dash-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid #f3f4f6; border-bottom: 1px solid #e5e7eb; }
+  .adm-dash-metric { position: relative; padding: 11px 14px 12px; border: 0; border-left: 1px solid #f3f4f6; background: none; text-align: left; cursor: pointer; }
+  .adm-dash-metric:first-child { border-left: 0; }
+  .adm-dash-metric:hover { background: #f9fafb; }
+  .adm-dash-metric span { display: block; color: #6b7280; font-size: 10px; }
+  .adm-dash-metric b { font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: #111827; }
+  .adm-dash-metric small { margin-left: 6px; font-size: 10px; color: #6b7280; white-space: nowrap; }
+  .adm-dash-metric[aria-selected=true] span { color: #047857; font-weight: 600; }
+  .adm-dash-metric[aria-selected=true]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #00844a; }
+  .adm-dash-charts { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 28px; padding: 16px; }
+  .adm-dash-charts h3 { display: flex; justify-content: space-between; align-items: center; height: 26px; margin-bottom: 8px; font-size: 11px; font-weight: 600; color: #374151; }
+  .adm-dash-plot { position: relative; height: 190px; padding: 0 0 20px 30px; }
+  .adm-dash-plot .area { position: relative; height: 170px; }
+  .adm-dash-plot .grid-line { position: absolute; left: 0; right: 0; height: 1px; background: #f0f1f3; }
+  .adm-dash-plot .grid-line.base { background: #d1d5db; }
+  .adm-dash-plot .grid-line em { position: absolute; right: calc(100% + 7px); top: -7px; font-size: 9px; line-height: 14px; font-style: normal; color: #6b7280; font-variant-numeric: tabular-nums; }
+  .adm-dash-plot .cols { position: absolute; inset: 0; display: flex; }
+  .adm-dash-plot .col { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+  .adm-dash-plot .col i { width: calc(100% - 2px); max-width: 24px; border-radius: 4px 4px 0 0; background: var(--ok); transition: opacity .12s; }
+  .adm-dash-plot .cols.has-hover .col:not(.is-on) i { opacity: .35; }
+  .adm-dash-plot .col em { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); font-size: 9px; line-height: 14px; font-style: normal; color: #6b7280; white-space: nowrap; }
+  .adm-dash-tip { position: absolute; z-index: 5; bottom: calc(100% - 26px); transform: translateX(-50%); padding: 6px 9px; border-radius: 7px; background: #111827; color: #fff; font-size: 10px; white-space: nowrap; pointer-events: none; }
+  .adm-dash-tip b { margin-right: 5px; font-size: 11px; }
+  .adm-dash-rank li { margin-bottom: 11px; }
+  .adm-dash-rank div { display: flex; justify-content: space-between; margin-bottom: 4px; color: #374151; }
+  .adm-dash-rank div b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .adm-dash-rank i { display: block; height: 6px; border-radius: 0 4px 4px 0; background: var(--ok); }
+  .adm-dash-data { max-height: 190px; overflow: auto; }
+  .adm-dash-data table { width: 100%; border-collapse: collapse; }
+  .adm-dash-data td { padding: 5px 8px; border-bottom: 1px solid #f3f4f6; font-variant-numeric: tabular-nums; }
+  .adm-dash-data td:last-child { text-align: right; font-weight: 600; }
+
+  /* Vừa diễn ra */
+  .adm-dash-log { padding: 15px 16px 6px; }
+  .adm-dash-log ol { margin-top: 8px; }
+  .adm-dash-log li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px; padding: 9px 0; border-top: 1px solid #f3f4f6; }
+  .adm-dash-log li:first-child { border-top: 0; }
+  .adm-dash-log time { color: #6b7280; font-size: 10px; line-height: 17px; font-variant-numeric: tabular-nums; }
+  .adm-dash-log b { font-weight: 600; color: #1f2937; }
+  .adm-dash-log p span { display: block; color: #6b7280; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .adm-dash-new { position: relative; }
+  .adm-dash-new summary { list-style: none; }
+  .adm-dash-new summary::-webkit-details-marker { display: none; }
+  .adm-dash-new div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 210px; padding: 5px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px #1118271a; }
+  .adm-dash-new div button { display: block; width: 100%; padding: 9px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
+  .adm-dash-new div button:hover { background: #ecfdf5; color: #047857; }
+  .mock-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 9px; background: #111827; color: #fff; box-shadow: 0 8px 24px #1118273d; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 1180px) {
+    .adm-dash-grid { grid-template-columns: minmax(0, 1fr); }
+    .adm-dash-side { grid-template-columns: 1fr 1fr; align-items: start; }
+  }
+  @media (max-width: 860px) {
+    .mock-nav > div { flex-wrap: wrap; gap: 10px; }
+    .mock-nav .adm-top-links { order: 3; width: 100%; }
+    .adm-dash-side { grid-template-columns: minmax(0, 1fr); }
+    .adm-dash-queue { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .adm-dash-cell { min-height: 108px; }
+    .adm-dash-cell:nth-child(n+4) { border-top: 1px solid #f3f4f6; }
+    .adm-dash-charts { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 560px) {
+    main.mock-main { padding: 16px 12px 28px; }
+    .adm-dash-head { flex-wrap: wrap; }
+    .adm-dash-head h1 { width: 100%; }
+    .adm-dash-head .ui-select { flex: 1; width: auto; }
+    .adm-dash-queue { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adm-dash-cell:nth-child(n+3) { border-top: 1px solid #f3f4f6; }
+    .adm-dash-metrics { display: flex; overflow-x: auto; overflow-y: hidden; }
+    .adm-dash-metric[aria-selected=true]::after { bottom: 0; }
+    .adm-dash-metric { flex: 0 0 130px; }
+    .adm-dash-act-head { flex-wrap: wrap; }
+    .adm-dash-plot .cols.is-months .col:nth-child(odd) em { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .adm-dash * { transition: none !important; } }
+</style>
+</head>
+<body>
+<nav class="mock-nav" aria-label="Điều hướng"><div>
+  <img src="../../../static/img/f88-logo-green.svg" alt="F88">
+  <div class="adm-top-links">
+    <a href="#" aria-current="page">Tổng quan</a><a href="#">Văn bản hành chính</a><a href="#">Giấy hành chính</a><a href="#">Văn bản PTSP</a><a href="#">Công văn đến</a><a href="#">Bưu phẩm/Bưu kiện</a><a href="#">Quản trị</a>
+  </div>
+  <span class="mock-note">Mockup · số liệu minh họa</span>
+</div></nav>
+
+<main class="mock-main">
+<div class="adm-page adm-dash">
+  <header class="adm-dash-head">
+    <h1>Tổng quan hành chính <span>Thứ Năm, 24/12/2026</span></h1>
+    <div class="ui-select"><select id="company" aria-label="Công ty">
+      <option value="">Tất cả công ty</option><option>F88</option><option>Công ty B</option><option>Công ty C</option>
+    </select></div>
+    <details class="adm-dash-new"><summary class="ui-btn ui-btn-primary">＋ Tạo mới</summary><div>
+      <button data-go="/admindocuments/documents/?create=1">Văn bản hành chính</button>
+      <button data-go="/admindocuments/paper-documents/?create=1">Giấy tờ hành chính</button>
+      <button data-go="/admindocuments/products/?create=1">Văn bản phát triển sản phẩm</button>
+      <button data-go="/admindocuments/incoming-documents/?create=1">Công văn đến</button>
+      <button data-go="/admindocuments/parcel-receipts/?create=1">Bưu phẩm, bưu kiện</button>
+    </div></details>
+  </header>
+
+  <div class="adm-dash-grid">
+    <div class="adm-dash-col">
+      <section class="adm-dash-panel" aria-label="Việc cần xử lý">
+        <div class="adm-dash-queue" role="tablist" aria-label="Nhóm việc cần xử lý" id="queue"></div>
+        <div role="tabpanel" id="queue-panel" aria-live="polite"></div>
+      </section>
+
+      <section class="adm-dash-panel" aria-label="Tiếp nhận và ban hành">
+        <div class="adm-dash-act-head">
+          <h2 class="adm-dash-title">Tiếp nhận và ban hành</h2>
+          <div class="adm-dash-seg" role="group" aria-label="Khoảng thời gian" id="period">
+            <button data-p="7">7 ngày</button><button data-p="30">30 ngày</button><button data-p="365">12 tháng</button>
+          </div>
+        </div>
+        <div class="adm-dash-metrics" role="tablist" aria-label="Nghiệp vụ" id="metrics"></div>
+        <div class="adm-dash-charts">
+          <div><h3><span id="chart-title"></span><button class="adm-dash-link" id="as-table" aria-pressed="false">Xem bảng số</button></h3><div id="chart"></div></div>
+          <div><h3 id="rank-title"></h3><ul class="adm-dash-rank" id="rank"></ul></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="adm-dash-col adm-dash-side">
+      <section class="adm-dash-panel adm-dash-flow" aria-label="Đang nằm ở đâu">
+        <h2 class="adm-dash-title">Đang nằm ở đâu
+          <span class="adm-dash-legend"><span style="--c:var(--ok)">Trong hạn</span><span style="--c:var(--late)">Quá 3 ngày</span></span>
+        </h2>
+        <div id="flow"></div>
+      </section>
+      <section class="adm-dash-panel adm-dash-log" aria-label="Vừa diễn ra">
+        <h2 class="adm-dash-title">Vừa diễn ra</h2>
+        <ol id="log"></ol>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+<div class="mock-toast" id="toast" role="status" hidden></div>
+
+<script>
+/* ---- Dữ liệu minh họa: sinh theo từng bản ghi để mọi con số trên trang khớp nhau ---- */
+const SLA = 3, EXPIRE_IN = 30, TODAY = new Date(2026, 11, 24);
+let seed = 88; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = a => a[Math.floor(rnd() * a.length)];
+const weighted = pairs => { let r = rnd() * pairs.reduce((s, p) => s + p[1], 0); for (const [v, w] of pairs) if ((r -= w) < 0) return v; return pairs[0][0]; };
+const CO = [["F88", 7], ["Công ty B", 2], ["Công ty C", 1]];
+const PEOPLE = ["Nguyễn Minh Anh", "Trần Quốc Bảo", "Lê Thu Hà", "Phạm Gia Huy", "Vũ Ngọc Mai", "Đỗ Thành Nam"];
+const DEPT = ["Pháp chế", "Kế toán", "Nhân sự", "Vận hành", "Công nghệ"];
+const day = n => { const d = new Date(TODAY); d.setDate(d.getDate() - n); return d; };
+const dm = d => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
+const make = (n, f) => Array.from({ length: n }, (_, i) => ({ co: weighted(CO), ...f(i) }));
+const age = max => Math.floor(rnd() * rnd() * max);
+
+const parcels = [
+  ...make(6, i => ({ stage: "unassigned", id: "BP-" + (2410 + i), title: pick(["Phong bì chuyển phát nhanh", "Hồ sơ không ghi người nhận", "Thùng hàng nhỏ"]), from: pick(["Viettel Post", "VNPost", "GHN"]), who: "", days: age(9) })),
+  ...make(9, i => ({ stage: "received", id: "BP-" + (2420 + i), title: pick(["Hồ sơ hợp đồng", "Hóa đơn", "Thiết bị văn phòng"]), from: pick(["Viettel Post", "VNPost", "GHN"]), who: pick(PEOPLE), days: age(5) })),
+  ...make(27, i => ({ stage: "notified", id: "BP-" + (2380 + i), title: pick(["Hồ sơ hợp đồng", "Hóa đơn", "Quà tặng đối tác", "Tài liệu đào tạo"]), from: pick(["Viettel Post", "VNPost", "GHN"]), who: pick(PEOPLE), days: age(14) })),
+];
+const dispatches = make(19, i => ({ stage: pick(["received", "clerical", "clerical", "assistant"]), id: (310 + i) + "/CV", title: pick(["V/v cung cấp thông tin hồ sơ", "V/v phối hợp kiểm tra định kỳ", "Thông báo lịch làm việc", "V/v xác nhận công nợ"]), from: pick(["Cơ quan thuế", "Ngân hàng đối tác", "Sở ban ngành"]), who: pick(DEPT), days: age(15) }));
+const docs = [
+  ...make(8, i => ({ kind: "expiring", id: (41 + i * 13) + "/2026/QĐ", title: pick(["Ủy quyền ký hợp đồng thuê mặt bằng", "Quy định công tác phí", "Ủy quyền giao dịch ngân hàng", "Quy chế sử dụng con dấu"]), who: pick(DEPT), days: 1 + Math.floor(rnd() * 29) })),
+  ...make(13, i => ({ kind: "nofile", id: (180 + i * 5) + "/2026/TB", title: pick(["Thông báo nghỉ lễ", "Quyết định bổ nhiệm", "Thông báo điều chỉnh quy trình", "Quyết định thành lập tổ dự án"]), who: pick(DEPT), days: 1 + age(40) })),
+];
+
+const METRICS = {
+  doc:    { name: "Văn bản hành chính", unit: "văn bản", rank: "Theo loại văn bản", rate: 4,  cats: [["Quyết định", 5], ["Thông báo", 4], ["Ủy quyền", 3], ["Công văn", 2]] },
+  paper:  { name: "Giấy tờ hành chính", unit: "giấy tờ", rank: "Theo loại giấy", rate: 6, cats: [["Giấy giới thiệu", 6], ["Giấy đi đường", 4], ["Giấy xác nhận", 3]] },
+  product:{ name: "Văn bản PTSP", unit: "văn bản", rank: "Theo loại", rate: .6, cats: [["Ban hành mới", 3], ["Điều chỉnh", 4], ["Phụ lục", 2], ["Ban hành lại", 1]] },
+  incoming:{ name: "Công văn đến", unit: "công văn", rank: "Theo phòng xử lý", rate: 3, cats: DEPT.map((d, i) => [d, 6 - i]) },
+  parcel: { name: "Bưu phẩm", unit: "bưu phẩm", rank: "Theo loại bưu phẩm", rate: 15, cats: [["Hồ sơ", 7], ["Hàng hóa", 3], ["Khác", 1]] },
+};
+for (const [key, m] of Object.entries(METRICS)) {
+  m.rows = [];
+  for (let n = 0; n < 730; n++) {
+    const wd = day(n).getDay(), f = wd === 0 ? 0 : wd === 6 ? .25 : 1;
+    const c = Math.round(m.rate * f * (1.12 - n / 2600) * (.45 + rnd() * 1.1) + (rnd() < .3 ? .2 : 0));
+    for (let i = 0; i < c; i++) m.rows.push({ n, cat: weighted(m.cats), co: key === "product" ? "F88" : weighted(CO) });
+  }
+}
+
+/* ---- Trạng thái ---- */
+const state = { co: "", queue: "late", period: 30, metric: "doc", table: false };
+const inCo = r => !state.co || r.co === state.co;
+const $ = id => document.getElementById(id);
+const QUEUES = [
+  { key: "unassigned", name: "Bưu phẩm chưa rõ người nhận", rows: () => parcels.filter(p => p.stage === "unassigned"), who: "Đơn vị gửi", col: r => r.from, days: "Đã chờ", act: "Gán người nhận", url: "/admindocuments/parcel-receipts/?unassigned=1" },
+  { key: "unnotified", name: "Bưu phẩm chưa thông báo", rows: () => parcels.filter(p => p.stage === "received"), who: "Người nhận", col: r => r.who, days: "Đã chờ", act: "Gửi thông báo", url: "/admindocuments/parcel-receipts/?unnotified=1" },
+  { key: "late", name: "Đã báo quá 3 ngày, chưa đến nhận", rows: () => parcels.filter(p => p.stage === "notified" && p.days > SLA), who: "Người nhận", col: r => r.who, days: "Từ lúc báo", act: "Nhắc lại", url: "/admindocuments/parcel-receipts/?status=pkg_at_clerical&overdue=1" },
+  { key: "dispatch", name: "Công văn đứng yên quá 3 ngày", rows: () => dispatches.filter(d => d.days > SLA), who: "Phòng xử lý", col: r => r.who, days: "Đứng yên", act: "Mở công văn", url: "/admindocuments/incoming-documents/?overdue=1" },
+  { key: "expiring", name: "Văn bản hết hiệu lực trong 30 ngày", rows: () => docs.filter(d => d.kind === "expiring"), who: "Phòng ban hành", col: r => r.who, days: "Còn lại", act: "Mở văn bản", asc: true, url: "/admindocuments/documents/?expiring=30" },
+  { key: "nofile", name: "Đã ban hành, thiếu file", rows: () => docs.filter(d => d.kind === "nofile"), who: "Phòng ban hành", col: r => r.who, days: "Từ ngày ban hành", act: "Tải file lên", url: "/admindocuments/documents/?missing_file=1" },
+];
+const queueRows = q => q.rows().filter(inCo).sort((a, b) => q.asc ? a.days - b.days : b.days - a.days);
+const isLate = (q, r) => q.asc ? r.days <= 7 : r.days > SLA;
+
+function renderQueue() {
+  $("queue").innerHTML = QUEUES.map(q => {
+    const rows = queueRows(q), top = rows[0], on = q.key === state.queue;
+    return `<button class="adm-dash-cell${rows.length ? "" : " is-zero"}" role="tab" id="q-${q.key}" aria-controls="queue-panel" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-queue="${q.key}">
+      <b>${rows.length}</b><span class="name">${q.name}</span>
+      <span class="age${top && isLate(q, top) ? " late" : ""}">${top ? (q.asc ? "Gần nhất: còn " : "Lâu nhất: ") + (top.days ? top.days + " ngày" : "hôm nay") : "Đã xử lý hết"}</span></button>`;
+  }).join("");
+  const q = QUEUES.find(x => x.key === state.queue), rows = queueRows(q);
+  $("queue-panel").setAttribute("aria-labelledby", "q-" + q.key);
+  $("queue-panel").innerHTML = !rows.length
+    ? `<div class="adm-dash-empty"><strong>Không còn việc nào ở nhóm này</strong>${state.co ? "Đang xem riêng " + state.co + "." : ""}</div>`
+    : `<div class="adm-dash-table-wrap"><table class="adm-dash-table"><thead><tr><th>Nội dung</th><th>${q.who}</th><th>Công ty</th><th>${q.days}</th><th aria-label="Thao tác"></th></tr></thead><tbody>${rows.slice(0, 6).map(r => `<tr>
+        <td><span class="main">${r.title}</span><span class="sub">${r.id}</span></td><td>${q.col(r)}</td><td>${r.co}</td>
+        <td class="num${isLate(q, r) ? " late" : ""}">${r.days ? r.days + " ngày" : "Hôm nay"}</td>
+        <td><button class="ui-btn ui-btn-secondary ui-btn-sm" data-go="${q.act}: ${r.id}">${q.act}</button></td></tr>`).join("")}</tbody></table></div>
+       <div class="adm-dash-foot"><span>${Math.min(6, rows.length)} trong ${rows.length} mục</span><button class="adm-dash-link" data-go="${q.url}">Mở danh sách đầy đủ →</button></div>`;
+}
+
+function renderFlow() {
+  const lanes = [
+    ["Bưu phẩm", parcels, [["unassigned", "Chưa rõ người nhận"], ["received", "Chờ thông báo"], ["notified", "Chờ đến nhận"]]],
+    ["Công văn đến", dispatches, [["received", "Đã tiếp nhận"], ["clerical", "Văn thư"], ["assistant", "Ban trợ lý"]]],
+  ];
+  $("flow").innerHTML = lanes.map(([name, src, stages]) => {
+    const all = src.filter(inCo), counts = stages.map(([k]) => all.filter(r => r.stage === k)), max = Math.max(1, ...counts.map(c => c.length));
+    return `<div class="adm-dash-lane"><h3>${name}<span>${all.length} đang mở · ${all.filter(r => r.days > SLA).length} quá hạn</span></h3>${stages.map(([, label], i) => {
+      const late = counts[i].filter(r => r.days > SLA).length, ok = counts[i].length - late;
+      return `<div class="adm-dash-stage" title="${label}: ${ok} trong hạn, ${late} quá 3 ngày"><span>${label}</span><span class="bar">${ok ? `<i style="width:${ok / max * 100}%;background:var(--ok)"></i>` : ""}${late ? `<i style="width:${late / max * 100}%;background:var(--late)"></i>` : ""}</span><span class="total">${counts[i].length}</span></div>`;
+    }).join("")}</div>`;
+  }).join("");
+}
+
+const nf = n => n.toLocaleString("vi-VN");
+/* 12 tháng = 12 tháng lịch, gồm tháng này; kỳ so sánh là đúng khoảng ngày đó của năm trước. */
+const monthsAgo = n => { const d = day(n); return (TODAY.getFullYear() - d.getFullYear()) * 12 + TODAY.getMonth() - d.getMonth(); };
+const slot = r => state.period === 365 ? monthsAgo(r.n) : r.n;
+const slots = () => state.period === 365 ? 12 : state.period;
+function renderActivity() {
+  const len = slots(), counts = {};
+  document.querySelectorAll("#period button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.p === state.period));
+  $("metrics").innerHTML = Object.entries(METRICS).map(([key, m]) => {
+    const rows = m.rows.filter(inCo), now = rows.filter(r => slot(r) < len), back = state.period, prev = rows.filter(r => r.n >= back && slot({ n: r.n - back }) < len).length;
+    counts[key] = now;
+    const pct = prev ? Math.round((now.length - prev) / prev * 100) : null, on = key === state.metric;
+    return `<button class="adm-dash-metric" role="tab" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-metric="${key}"><span>${m.name}</span><b>${nf(now.length)}</b>${pct === null ? "" : `<small title="${state.period === 365 ? "Cùng kỳ năm trước" : "Kỳ liền trước"}: ${nf(prev)}">${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%</small>`}</button>`;
+  }).join("");
+  const m = METRICS[state.metric], rows = counts[state.metric], bins = Array(len).fill(0);
+  rows.forEach(r => bins[len - 1 - slot(r)]++);
+  const labels = bins.map((_, i) => { const back = len - 1 - i; if (len !== 12) return dm(day(back)); const d = new Date(2026, 11 - back, 1); return "T" + (d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(2); });
+  $("chart-title").textContent = (len === 12 ? "Số " + m.unit + " theo tháng" : "Số " + m.unit + " theo ngày");
+  $("as-table").textContent = state.table ? "Xem biểu đồ" : "Xem bảng số";
+  $("as-table").setAttribute("aria-pressed", state.table);
+  if (state.table) {
+    $("chart").innerHTML = `<div class="adm-dash-data" tabindex="0"><table>${bins.map((v, i) => `<tr><td>${labels[i]}</td><td>${nf(v)}</td></tr>`).join("")}</table></div>`;
+  } else {
+    const raw = Math.max(2, ...bins), pow = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 4, 5, 10].find(s => s * pow >= raw) * pow, top = Math.max(2, step);
+    const every = len === 30 ? 5 : 1;
+    $("chart").innerHTML = `<div class="adm-dash-plot"><div class="area">${[0, .5, 1].map(t => `<div class="grid-line${t ? "" : " base"}" style="bottom:${t * 100}%"><em>${nf(top * t)}</em></div>`).join("")}
+      <div class="cols${len === 12 ? " is-months" : ""}" tabindex="0" role="img" aria-label="${$("chart-title").textContent}. Dùng phím mũi tên để xem từng cột.">${bins.map((v, i) => `<div class="col" data-tip="${labels[i]}" data-v="${v}"><i style="height:${v / top * 100}%"></i>${(len - 1 - i) % every ? "" : `<em>${labels[i]}</em>`}</div>`).join("")}</div>
+      <div class="adm-dash-tip" hidden></div></div></div>`;
+    bindChart(m.unit);
+  }
+  $("rank-title").textContent = m.rank;
+  const by = m.cats.map(([c]) => [c, rows.filter(r => r.cat === c).length]).sort((a, b) => b[1] - a[1]), max = Math.max(1, by[0][1]);
+  $("rank").innerHTML = by.map(([c, v]) => `<li><div><span>${c}</span><b>${nf(v)}</b></div><i style="width:${v / max * 100}%"></i></li>`).join("");
+}
+function bindChart(unit) {
+  const cols = document.querySelector(".cols"), tip = document.querySelector(".adm-dash-tip"), all = [...cols.children]; let at = -1;
+  const show = i => { at = i; cols.classList.toggle("has-hover", i >= 0); all.forEach((c, n) => c.classList.toggle("is-on", n === i)); tip.hidden = i < 0; if (i < 0) return;
+    const c = all[i]; tip.innerHTML = `<b>${nf(+c.dataset.v)}</b>${unit} · ${c.dataset.tip}`;
+    const half = tip.offsetWidth / 2; tip.style.left = Math.min(cols.offsetWidth - half, Math.max(half, c.offsetLeft + c.offsetWidth / 2)) + "px"; };
+  cols.addEventListener("pointermove", e => { const r = cols.getBoundingClientRect(); show(Math.max(0, Math.min(all.length - 1, Math.floor((e.clientX - r.left) / r.width * all.length)))); });
+  cols.addEventListener("pointerleave", () => show(-1));
+  cols.addEventListener("blur", () => show(-1));
+  cols.addEventListener("keydown", e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); show(at < 0 ? all.length - 1 : Math.max(0, Math.min(all.length - 1, at + d))); });
+}
+
+$("log").innerHTML = [
+  ["15:42", "Lê Thu Hà", "đã nhận 2 bưu phẩm", "Hồ sơ hợp đồng · BP-2371, BP-2372"],
+  ["15:10", "Văn thư", "ban hành văn bản", "Quyết định bổ nhiệm · 245/2026/QĐ"],
+  ["14:36", "Lễ tân", "tiếp nhận 5 bưu phẩm", "Viettel Post"],
+  ["13:58", "Văn thư", "chuyển công văn sang Ban trợ lý", "V/v phối hợp kiểm tra định kỳ · 322/CV"],
+  ["11:20", "PTSP", "thêm phụ lục", "QD.SP.07 · Phụ lục 02"],
+  ["10:05", "Văn thư", "thay file đính kèm", "Quy định công tác phí · phiên bản 3"],
+].map(([t, who, what, sub]) => `<li><time>${t}</time><p><b>${who}</b> ${what}<span>${sub}</span></p></li>`).join("");
+
+const renderAll = () => { renderQueue(); renderFlow(); renderActivity(); };
+let toastTimer;
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-queue],[data-metric],[data-p],[data-go],#as-table,nav a");
+  const menu = document.querySelector(".adm-dash-new");
+  if (!e.target.closest(".adm-dash-new") || e.target.closest("[data-go]")) menu.open = false;
+  if (!t) return;
+  if (t.matches("nav a")) return e.preventDefault();
+  if (t.dataset.queue) { state.queue = t.dataset.queue; renderQueue(); $("q-" + state.queue).focus(); }
+  else if (t.dataset.metric) { state.metric = t.dataset.metric; renderActivity(); document.querySelector(`[data-metric=${state.metric}]`).focus(); }
+  else if (t.dataset.p) { state.period = +t.dataset.p; renderActivity(); }
+  else if (t.id === "as-table") { state.table = !state.table; renderActivity(); }
+  else { $("toast").textContent = "Mockup, bản thật sẽ mở: " + t.dataset.go; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 3200); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") document.querySelector(".adm-dash-new").open = false;
+  const tab = e.target.closest("[role=tab]"), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!tab || !d) return; e.preventDefault();
+  const tabs = [...tab.parentElement.children]; tabs[(tabs.indexOf(tab) + d + tabs.length) % tabs.length].click();
+});
+$("company").addEventListener("change", e => { state.co = e.target.value; renderAll(); });
+renderAll();
+</script>
+</body>
+</html>

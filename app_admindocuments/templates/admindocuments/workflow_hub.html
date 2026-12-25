@@ -7,21 +7,48 @@
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'admindocuments/css/documents_v2.css' %}?v=20261214-4">
 <script src="{% static 'admindocuments/js/documents_v2.js' %}?v=20261016-6" defer></script>
+<link rel="stylesheet" href="{% static 'admindocuments/css/workflow_hub.css' %}?v=20261225-1">
+<script src="{% static 'admindocuments/js/workflow_hub.js' %}?v=20261225-1" defer></script>
 {% endblock %}
 {% block content %}
 {% include 'admindocuments/includes/notifications.html' %}
 <div class="adm-page adm-workflow-page">
+  <section class="hub-pie" aria-label="Chọn nghiệp vụ hành chính" data-hub>
+    <div class="hub-stage">
+      <svg class="hub-svg" viewBox="-280 -280 560 560" role="presentation">
+        <defs>
+          <filter id="hub-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0a3d24" flood-opacity=".22"/></filter>
+        </defs>
+        {% for w in workflows %}
+        <a class="hub-slice{% if not w.allowed %} is-locked{% endif %}" data-hub-slice="{{ w.key }}" data-l1="{{ w.slice.lines.0 }}" data-l2="{{ w.slice.lines.1|default:'' }}" {% if w.list_allowed %}href="{{ w.list_url }}"{% elif w.allowed %}href="{{ w.create_url }}"{% else %}tabindex="0" role="button"{% endif %} style="--dx: {{ w.slice.dx }}px; --dy: {{ w.slice.dy }}px" aria-label="{{ w.title }}" aria-haspopup="menu" aria-expanded="false" aria-controls="hub-menu-{{ w.key }}">
+          <path class="hub-slice-shape" d="{{ w.slice.path }}"/>
+          <svg class="hub-slice-icon" x="{{ w.slice.icon_x }}" y="{{ w.slice.icon_y }}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'admindocuments/includes/workflow_icon_paths.html' with key=w.key %}</svg>
+          <text class="hub-slice-label" x="{{ w.slice.label_x }}" y="{{ w.slice.label_y }}" text-anchor="middle" aria-hidden="true">{% for line in w.slice.lines %}<tspan x="{{ w.slice.label_x }}" dy="{% if forloop.first %}6{% else %}15{% endif %}">{{ line }}</tspan>{% endfor %}</text>
+        </a>
+        {% endfor %}
+        <circle class="hub-core" r="70"/>
+        <text class="hub-core-title" y="-2" text-anchor="middle" data-hub-core>Nghiệp vụ</text>
+        <text class="hub-core-sub" y="18" text-anchor="middle" data-hub-core-sub>{{ workflows|length }} mục</text>
+      </svg>
+      {% for w in workflows %}
+      <div class="hub-menu" id="hub-menu-{{ w.key }}" role="menu" aria-label="{{ w.title }}" data-hub-menu="{{ w.key }}" data-side="{{ w.slice.side }}" style="left: {{ w.slice.menu_left }}%; top: {{ w.slice.menu_top }}%" hidden>
+        <strong class="hub-menu-title">{{ w.title }}</strong>
+        {% if w.allowed %}
+        <a role="menuitem" class="hub-menu-item is-primary" href="{{ w.create_url }}"><span aria-hidden="true">＋</span> Tạo mới</a>
+        {% if w.counter_url %}<a role="menuitem" class="hub-menu-item" href="{{ w.counter_url }}"><span aria-hidden="true">#</span> Số hiệu</a>{% endif %}
+        {% if w.list_allowed %}<a role="menuitem" class="hub-menu-item" href="{{ w.list_url }}"><span aria-hidden="true">≡</span> Xem danh sách</a>{% endif %}
+        {% else %}
+        <span class="hub-menu-locked">Chưa có quyền truy cập</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
   <section class="adm-workflow-panel" aria-label="Chọn nghiệp vụ hành chính">
     <div class="adm-workflow-grid">
       {% for workflow in workflows %}
       <article class="adm-workflow-card{% if not workflow.allowed %} is-unavailable{% endif %}" data-workflow="{{ workflow.key }}" aria-labelledby="adm-workflow-{{ workflow.key }}">
-        <span class="adm-workflow-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          {% if workflow.key == 'document' %}<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>
-          {% elif workflow.key == 'paper' %}<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h4"/><circle cx="16" cy="16" r="2"/>
-          {% elif workflow.key == 'product' %}<path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/>
-          {% elif workflow.key == 'incoming' %}<rect x="3" y="5" width="18" height="15" rx="2"/><path d="m3 7 9 6 9-6M12 2v7m-3-3 3 3 3-3"/>
-          {% else %}<path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v10l9 5 9-5V8M12 13v10M7.5 5.5l9 5V15"/>{% endif %}
-        </svg></span>
+        <span class="adm-workflow-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{% include 'admindocuments/includes/workflow_icon_paths.html' with key=workflow.key %}</svg></span>
         <h2 id="adm-workflow-{{ workflow.key }}">{% if workflow.list_allowed %}<a class="adm-workflow-card-link" href="{{ workflow.list_url }}">{{ workflow.title }}</a>{% else %}{{ workflow.title }}{% endif %}</h2>
         <p>{{ workflow.description }}</p>
         <div class="adm-workflow-actions">

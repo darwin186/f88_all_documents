@@ -25,6 +25,7 @@ from .models import (
     AdmIncomingGapoGroup,
     AdmIncomingDispatch,
     AdmParcelNotificationBatch,
+    AdmParcelReceiptLog,
     AdmParcelDynamicTemplate,
     AdmParcelRecipientCatalog,
     AdmParcelRecipientImportBatch,
@@ -831,6 +832,55 @@ class AdmIncomingDispatchTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(mocked_send_via_gapo.call_count, 6)
 
+    @patch("app_document_campaigns.services.microsoft_graph_email.send_message")
+    @patch("app_admindocuments.views.send_via_gapo")
+    def test_group_notification_by_email_uses_graph(self, mocked_gapo, mocked_mail):
+        no_email = AdmParcelRecipientCatalog.objects.create(
+            import_batch=self.recipient_batch, row_number=9, gapo_user_id="", employee_code="E009",
+            full_name="Khong Email", email="", department_name="Hanh chinh nhan su", is_active_member=True,
+        )
+        parcel = AdmParcelReceipt.objects.create(
+            document_number="PK-EM-01", received_by=self.vanthu_user, recipient_department="Hanh chinh nhan su",
+            recipient_directory=self.recipient_entry, recipient_name="Nhan Vien", recipient_employee_code="E001",
+            recipient_gapo_user_id="10001", parcel_type="hoso", sender_unit="Vnpost <b>",
+            receiving_company=self.company_f88, status=self.dispatch_status, created_by=self.vanthu_user,
+        )
+        orphan = AdmParcelReceipt.objects.create(
+            document_number="PK-EM-02", received_by=self.vanthu_user, recipient_department="Hanh chinh nhan su",
+            recipient_directory=no_email, recipient_name="Khong Email", recipient_employee_code="E009",
+            parcel_type="hanghoa", sender_unit="Shopee",
+            receiving_company=self.company_f88, status=self.dispatch_status, created_by=self.vanthu_user,
+        )
+        self.client.login(username="vanthu", password="secret")
+        url = reverse("admindocuments:parcel_receipt_send_group_notification")
+
+        # Logo sáng / mờ theo kênh người nhận có.
+        page = self.client.get(reverse("admindocuments:parcel_receipt_list"))
+        groups = {g["employee_code"]: g for g in page.context["recipient_groups"]} if "recipient_groups" in page.context else {}
+        if groups:
+            self.assertTrue(groups["E001"]["has_email"] and groups["E001"]["has_gapo"])
+            self.assertFalse(groups["E009"]["has_email"] or groups["E009"]["has_gapo"])
+
+        self.client.post(url, data={"selected_parcels": str(parcel.id), "channel": "email"})
+        mocked_gapo.assert_not_called()
+        self.assertEqual(mocked_mail.call_count, 1)
+        payload = mocked_mail.call_args.args[0]
+        self.assertEqual(payload["to"], ["recipient@f88.vn"])
+        self.assertIn("/admindocuments/pb/", payload["body"]["content"])
+        self.assertIn("Vnpost &lt;b&gt;", payload["body"]["content"])
+        parcel.refresh_from_db()
+        self.assertEqual(parcel.status_id, "pkg_at_clerical")
+        batch = AdmParcelNotificationBatch.objects.get(parcels=parcel)
+        self.assertEqual(batch.status, AdmParcelNotificationBatch.Status.SENT)
+        self.assertTrue(AdmParcelReceiptLog.objects.filter(parcel_receipt=parcel, metadata__channel="email").exists())
+
+        # Người nhận chưa có email: không gửi, không tạo lô, kiện giữ nguyên.
+        self.client.post(url, data={"selected_parcels": str(orphan.id), "channel": "email"})
+        self.assertEqual(mocked_mail.call_count, 1)
+        orphan.refresh_from_db()
+        self.assertEqual(orphan.status_id, self.dispatch_status.code)
+        self.assertFalse(AdmParcelNotificationBatch.objects.filter(parcels=orphan).exists())
+
     def test_batch_confirmation_link_confirms_all_selected_parcels(self):
         parcel_one = AdmParcelReceipt.objects.create(
             document_number="PK-C-01",
@@ -910,6 +960,15 @@ class AdmIncomingDispatchTests(TestCase):
         )
         partial.parcels.set([parcel_three, parcel_four])
         url = reverse("admindocuments:parcel_batch_confirm", args=[partial.token])
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "data-ps-gift")
+        self.assertContains(page, f'name="parcel_ids" value="{parcel_three.id}"')
+        self.assertEqual(page.context["done_count"], 0)
+        # Thiếu cờ xác nhận thì không lưu.
+        self.client.post(url, data={"parcel_ids": [parcel_three.id]})
+        parcel_three.refresh_from_db()
+        self.assertEqual(parcel_three.status_id, self.dispatch_status_2.code)
         self.client.post(url, data={"confirmed": "1", "parcel_ids": [parcel_three.id]})
         parcel_three.refresh_from_db()
         parcel_four.refresh_from_db()
@@ -917,6 +976,9 @@ class AdmIncomingDispatchTests(TestCase):
         self.assertEqual(parcel_three.status_id, self.dispatch_status_4.code)
         self.assertEqual(parcel_four.status_id, self.dispatch_status_2.code)
         self.assertNotEqual(partial.status, AdmParcelNotificationBatch.Status.CONFIRMED)
+        page = self.client.get(url)
+        self.assertEqual(page.context["done_count"], 1)
+        self.assertContains(page, "Nhận kiện này", count=1)
         self.client.post(url, data={"confirmed": "1", "parcel_ids": [parcel_four.id]})
         parcel_four.refresh_from_db()
         partial.refresh_from_db()
@@ -1463,6 +1525,10 @@ class AdmIncomingDispatchTests(TestCase):
         parcel.reminder_schedule = reminder
         parcel.save(update_fields=["reminder_schedule"])
 
+        page = self.client.get(reverse("admindocuments:parcel_receipt_confirm_short", args=["confirmtoken"]))
+        self.assertContains(page, "data-ps-gift")
+        self.assertContains(page, "data-ps-item data-id=", count=1)
+        self.assertContains(page, "Nhận kiện này", count=1)
         response = self.client.post(
             reverse("admindocuments:parcel_receipt_confirm", args=["confirmtoken"]),
             data={"confirmed": "1", "actual_receiver_name": "Nhan Vien", "actual_receiver_employee_code": "E001"},
@@ -1476,6 +1542,9 @@ class AdmIncomingDispatchTests(TestCase):
         self.assertIsNotNone(parcel.completed_at)
         self.assertEqual(parcel.actual_receiver_name, "Nhan Vien")
         self.assertEqual(reminder.status, GapoScheduledMessage.Status.CANCELLED)
+        page = self.client.get(reverse("admindocuments:parcel_receipt_confirm", args=["confirmtoken"]))
+        self.assertNotContains(page, "data-ps-gift")
+        self.assertContains(page, "Đã nhận đủ")
 
     def test_manual_change_to_pkg_processing_cancels_pending_reminder(self):
         self.client.login(username="vanthu", password="secret")

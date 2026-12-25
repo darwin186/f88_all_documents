@@ -4,229 +4,137 @@
 <head>
   {% include "includes/favicon.html" %}
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Xác nhận nhận bưu kiện</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Bưu kiện của bạn</title>
   <script src="https://cdn.tailwindcss.com/3.4.10"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap');
-
-    body {
-      font-family: 'Manrope', sans-serif;
-      color: #10203a;
-      background:
-        radial-gradient(circle at top left, rgba(13, 148, 92, 0.18), transparent 24%),
-        radial-gradient(circle at top right, rgba(15, 23, 42, 0.08), transparent 28%),
-        linear-gradient(180deg, #f4f6fb 0%, #eef2f7 100%);
-    }
-
-    .confirm-title {
-      font-family: 'Sora', sans-serif;
-    }
-
-    .confirm-panel {
-      background: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(14px);
-      box-shadow: 0 26px 60px rgba(15, 23, 42, 0.08);
-    }
-
-    .confirm-safe-text {
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-
-    .confirm-radio input:checked + span {
-      border-color: #10b981;
-      background: rgba(16, 185, 129, 0.08);
-      color: #065f46;
-      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.12);
-    }
-  </style>
-<link rel="stylesheet" href="{% static 'admindocuments/css/admin_ui.css' %}?v=20261017-1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap&subset=vietnamese" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'admindocuments/css/admin_ui.css' %}?v=20261017-1">
+  <link rel="stylesheet" href="{% static 'admindocuments/css/parcel_shelf.css' %}?v=20261225-4">
+  <script src="{% static 'admindocuments/js/parcel_shelf.js' %}?v=20261225-3" defer></script>
 </head>
-<body class="adm-public-page min-h-screen px-4 py-6 sm:px-6 sm:py-10">
-  <div class="mx-auto max-w-4xl">
-    <div class="confirm-panel rounded-[30px] border border-white/70 p-5 text-[11px] text-slate-600 sm:p-7">
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <h1 class="confirm-title mt-2 text-[24px] font-bold text-slate-900 sm:text-[28px]">Xác nhận nhận bưu kiện</h1>
-          <p class="mt-2 text-[13px] text-slate-500">{{ batch.recipient_name|default:"Người nhận" }} có {{ pending_count }} kiện chờ xác nhận{% if pending_count != batch.parcel_count %} (tổng {{ batch.parcel_count }} kiện){% endif %}.</p>
+<body class="ps-body">
+{% with first_parcel=parcels.0 %}
+<main class="ps" data-ps data-token="{{ batch.token }}" data-pending="{{ pending_count }}">
+  {% if pending_count %}
+  <div class="ps-gift" data-ps-gift hidden>
+    <button type="button" class="ps-gift-btn" data-ps-gift-open aria-label="Mở hộp: {{ pending_count }} bưu kiện đang chờ">
+      <span class="ps-gift-shadow" aria-hidden="true"></span>
+      <span class="ps-gift-count" aria-hidden="true">{{ pending_count }}</span>
+      <span class="ps-gift-body" aria-hidden="true"></span>
+      <span class="ps-gift-lid" aria-hidden="true"><span class="ps-gift-bow"></span></span>
+    </button>
+    <p class="ps-gift-title">{{ pending_count }} bưu kiện đang chờ bạn</p>
+    <p class="ps-gift-hint">Chạm vào hộp để mở</p>
+  </div>
+  {% endif %}
+
+  <header class="ps-head">
+    <h1>Bưu kiện của bạn</h1>
+    <p>{{ batch.recipient_name|default:"Người nhận" }}{% if batch.recipient_department %} · {{ batch.recipient_department }}{% endif %}</p>
+  </header>
+
+  <div class="ps-group">
+    <div class="ps-row">
+      <span class="ps-row-icon is-orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span>
+      <span class="ps-row-label">Chờ nhận</span><span class="ps-row-value">{{ pending_count }}</span>
+    </div>
+    <div class="ps-row">
+      <span class="ps-row-icon is-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8"/></svg></span>
+      <span class="ps-row-label">Đã nhận</span><span class="ps-row-value">{{ done_count }}</span>
+    </div>
+    {% if first_parcel.receive_location %}
+    <div class="ps-row">
+      <span class="ps-row-icon is-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+      <span class="ps-row-label">{{ first_parcel.receive_location.name }}{% if first_parcel.receive_location.address or first_parcel.receive_location.note %}<small>{{ first_parcel.receive_location.address }}{% if first_parcel.receive_location.address and first_parcel.receive_location.note %} · {% endif %}{{ first_parcel.receive_location.note }}</small>{% endif %}</span>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="ps-section-head">
+    <h2>Trên kệ</h2>
+    {% if pending_count > 1 %}<label class="ps-select-all"><input type="checkbox" data-ps-all checked> Chọn tất cả</label>{% endif %}
+  </div>
+  {% if parcels|length > 1 %}
+  <div class="ps-segmented" role="group" aria-label="Sắp xếp">
+    <button type="button" data-ps-sort="pending" aria-pressed="true">Chưa nhận</button>
+    <button type="button" data-ps-sort="newest" aria-pressed="false">Mới nhất</button>
+    <button type="button" data-ps-sort="oldest" aria-pressed="false">Cũ nhất</button>
+    <button type="button" data-ps-sort="sender" aria-pressed="false">Nơi gửi</button>
+  </div>
+  {% endif %}
+
+  <section class="ps-shelf" aria-label="Danh sách bưu kiện">
+    <ol class="ps-items" data-ps-items>
+      {% for parcel in parcels %}
+      <li class="ps-item{% if parcel.is_done %} is-done{% else %} is-picked{% endif %}" style="--i: {{ forloop.counter0 }}" data-ps-item data-id="{{ parcel.id }}" data-done="{{ parcel.is_done|yesno:'1,0' }}" data-received="{{ parcel.received_at|date:'c' }}" data-sender="{{ parcel.sender_unit|lower }}">
+        {% if not parcel.is_done %}
+        <label class="ps-pick"><input type="checkbox" name="parcel_ids" value="{{ parcel.id }}" form="ps-form" checked data-ps-check aria-label="Chọn {{ parcel.tracking_code|default:parcel.document_number }}"><span aria-hidden="true"></span></label>
+        {% endif %}
+        <button type="button" class="ps-card" data-ps-open aria-label="Xem chi tiết {{ parcel.tracking_code|default:parcel.document_number }}">
+          <span class="ps-art-wrap">{% include 'admindocuments/includes/parcel_illustration.html' with type=parcel.parcel_type %}</span>
+          <span class="ps-card-text">
+            <strong>{{ parcel.tracking_code|default:parcel.document_number|default:"Chưa có mã" }}</strong>
+            <span>{{ parcel.sender_unit|default:"Chưa rõ nơi gửi" }}</span>
+            <span class="ps-card-meta">{{ parcel.get_parcel_type_display }} · {{ parcel.received_at|date:"d/m H:i" }}</span>
+          </span>
+          {% if parcel.is_done %}<span class="ps-done-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 4 4 8-8"/></svg>Đã nhận</span>{% endif %}
+        </button>
+        {% if not parcel.is_done and batch.status != 'confirmed' %}
+        <button type="button" class="ps-quick" data-ps-quick>Nhận kiện này</button>
+        {% endif %}
+        <div data-ps-detail-src hidden>
+          <span class="ps-detail-art">{% include 'admindocuments/includes/parcel_illustration.html' with type=parcel.parcel_type %}</span>
+          <h2>{{ parcel.tracking_code|default:parcel.document_number|default:"Chưa có mã" }}</h2>
+          <dl>
+            <dt>Trạng thái</dt><dd>{% if parcel.is_done %}Đã nhận{% if parcel.actual_receiver_name %} · {{ parcel.actual_receiver_name }}{% endif %}{% else %}{{ parcel.status.name }}{% endif %}</dd>
+            <dt>Nơi gửi</dt><dd>{{ parcel.sender_unit|default:"-" }}</dd>
+            <dt>Loại</dt><dd>{{ parcel.get_parcel_type_display }}</dd>
+            <dt>Lễ tân nhận</dt><dd>{{ parcel.received_at|date:"d/m/Y H:i" }}</dd>
+            {% if parcel.content %}<dt>Nội dung</dt><dd>{{ parcel.content }}</dd>{% endif %}
+          </dl>
+          {% if parcel.images.all %}<div class="ps-detail-imgs">{% for image in parcel.images.all %}<a href="{{ image.image.url }}" target="_blank" rel="noopener"><img data-src="{{ image.image.url }}" alt="Ảnh bưu kiện"></a>{% endfor %}</div>{% endif %}
         </div>
-        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 shadow-inner shadow-emerald-100">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M20 7.5 12 3 4 7.5m16 0V16.5L12 21m8-13.5L12 12m-8-4.5V16.5L12 21m0-9 8-4.5M12 12 4 7.5"/>
-          </svg>
-        </div>
-      </div>
+      </li>
+      {% empty %}
+      <li class="ps-empty">Không có bưu kiện.</li>
+      {% endfor %}
+    </ol>
+  </section>
 
-
-
-      <div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.2fr),minmax(300px,0.9fr)]">
-        <section class="space-y-4">
-          <div class="rounded-[24px] border border-white/80 bg-white/80 p-4 shadow-[0_14px_30px_rgba(15,23,42,0.05)]">
-            <div class="grid gap-3 sm:grid-cols-3">
-              <div class="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Đơn hàng của</div>
-                <div class="mt-1 text-[13px] font-semibold text-slate-800">{{ batch.recipient_name|default:"-" }}</div>
-              </div>
-              <div class="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Phòng ban</div>
-                <div class="mt-1 text-[13px] font-semibold text-slate-800">{{ batch.recipient_department|default:"-" }}</div>
-              </div>
-              <div class="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Số kiện</div>
-                <div class="mt-1 text-[13px] font-semibold text-slate-800">{{ batch.parcel_count }}</div>
-              </div>
-            </div>
-            {% with first_parcel=parcels.0 %}
-            {% if first_parcel.receive_location %}
-            <div class="mt-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-              <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Nơi nhận</div>
-              <div class="mt-1 text-[13px] font-semibold text-slate-800">{{ first_parcel.receive_location.name }}</div>
-              {% if first_parcel.receive_location.address %}
-              <div class="mt-1 text-[11px] text-slate-500">{{ first_parcel.receive_location.address }}</div>
-              {% endif %}
-              {% if first_parcel.receive_location.note %}
-              <div class="mt-1 text-[11px] text-slate-500">{{ first_parcel.receive_location.note }}</div>
-              {% endif %}
-            </div>
-            {% endif %}
-            {% endwith %}
-          </div>
-
-          <div class="space-y-3">
-            {% for parcel in parcels %}
-            <div class="rounded-[24px] border border-white/80 bg-white/80 p-4 shadow-[0_14px_30px_rgba(15,23,42,0.05)]">
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="confirm-safe-text text-[14px] font-bold text-slate-900">{{ parcel.tracking_code|default:"Chưa có mã đơn hàng" }}</div>
-                  <div class="mt-1 text-[12px] font-medium text-slate-500">{{ parcel.sender_unit|default:"Chưa có đơn vị gửi" }}</div>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
-                  {% if parcel.is_done %}
-                  <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-semibold text-emerald-700">Đã nhận</span>
-                  {% else %}
-                  <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-[10px] font-semibold text-blue-700">{{ parcel.status.name }}</span>
-                  {% if batch.status != 'confirmed' %}
-                  <input type="checkbox" name="parcel_ids" value="{{ parcel.id }}" form="batch-confirm-form" checked data-parcel-check aria-label="Chọn kiện này" class="h-5 w-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                  {% endif %}
-                  {% endif %}
-                </div>
-              </div>
-              <div class="mt-3 text-[11px] text-slate-500">{{ parcel.get_parcel_type_display }} · {{ parcel.received_at|date:"d/m/Y H:i" }}</div>
-              {% if parcel.content %}
-              <div class="mt-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-                <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Nội dung</div>
-                <div class="confirm-safe-text mt-2 text-[14px] font-semibold leading-6 text-slate-800">{{ parcel.content }}</div>
-              </div>
-              {% endif %}
-              {% if parcel.images.all %}
-              <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                {% for image in parcel.images.all %}
-                <a href="{{ image.image.url }}" target="_blank" class="overflow-hidden rounded-2xl border border-slate-100 bg-slate-50">
-                  <img src="{{ image.image.url }}" alt="Ảnh bưu kiện" class="h-32 w-full object-cover">
-                </a>
-                {% endfor %}
-              </div>
-              {% endif %}
-            </div>
-            {% endfor %}
-          </div>
-        </section>
-
-        <section>
-          {% if batch.status == 'confirmed' %}
-          <div class="rounded-[24px] border border-emerald-200 bg-emerald-50 px-4 py-4 text-[12px] text-emerald-700 shadow-[0_14px_30px_rgba(16,185,129,0.10)]">
-            Đã xác nhận lúc {{ batch.confirmed_at|date:"d/m/Y H:i" }}.
-          </div>
-          {% else %}
-          <form method="post" id="batch-confirm-form" data-proxy-toggle class="space-y-4 rounded-[24px] border border-white/80 bg-white/80 p-4 shadow-[0_14px_30px_rgba(15,23,42,0.05)]">
-            {% csrf_token %}
-            <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-700">
-              Chỉ bấm xác nhận khi bạn chắc chắn đã nhận được các bưu kiện trực tiếp từ lễ tân.
-            </div>
-            {% if pending_count > 1 %}
-            <label class="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-[12px] font-semibold text-slate-700">
-              <span>Đã chọn <span data-selected-count>{{ pending_count }}</span>/{{ pending_count }} kiện</span>
-              <span class="flex items-center gap-2 font-medium text-slate-500">
-                <input type="checkbox" data-check-all checked class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                Chọn tất cả
-              </span>
-            </label>
-            {% endif %}
-            <label class="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-[12px] text-slate-700">
-              <input type="checkbox" name="confirmed" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-              <span>Tôi xác nhận đã nhận các bưu kiện đã chọn.</span>
-            </label>
-
-            <div class="grid gap-2 sm:grid-cols-2">
-              <label class="confirm-radio cursor-pointer">
-                <input type="radio" name="claim_mode" value="self" class="sr-only" checked>
-                <span class="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700 transition">Chính chủ</span>
-              </label>
-              <label class="confirm-radio cursor-pointer">
-                <input type="radio" name="claim_mode" value="proxy" class="sr-only">
-                <span class="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700 transition">Nhận hộ</span>
-              </label>
-            </div>
-
-            <div class="hidden space-y-3" data-proxy-fields>
-              <div>
-                <label class="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Tên người nhận hộ</label>
-                <input type="text" name="actual_receiver_name" class="block w-full rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-3 text-[11px] text-slate-700 placeholder:text-[11px] placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100" placeholder="Chỉ nhập khi nhận hộ">
-              </div>
-              <div>
-                <label class="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Mã nhân viên người nhận thực tế</label>
-                <input type="text" name="actual_receiver_employee_code" class="block w-full rounded-2xl border border-[#e6ebf2] bg-[#f7f9fc] px-4 py-3 text-[11px] text-slate-700 placeholder:text-[11px] placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none focus:ring-4 focus:ring-emerald-100" placeholder="Không bắt buộc">
-              </div>
-            </div>
-
-            <button type="submit" class="flex w-full items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f8a53_0%,#19b35b_100%)] px-4 py-3.5 text-[12px] font-bold text-white shadow-[0_18px_34px_rgba(15,138,83,0.28)] transition hover:translate-y-[-1px]">
-              Xác nhận nhận hàng
-            </button>
-          </form>
-          {% endif %}
-        </section>
+  {% if batch.status == 'confirmed' or not pending_count %}
+  <p class="ps-done-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 4 4 8-8"/></svg>Đã nhận đủ{% if batch.confirmed_at %} · {{ batch.confirmed_at|date:"d/m/Y H:i" }}{% endif %}</p>
+  {% else %}
+  <form method="post" id="ps-form" class="ps-bar" data-ps-form>
+    {% csrf_token %}
+    <input type="hidden" name="confirmed" value="1" data-ps-confirmed disabled>
+    <div class="ps-bar-top">
+      <span class="ps-bar-count">Đã chọn <b data-ps-count>{{ pending_count }}</b>/{{ pending_count }}</span>
+      <div class="ps-segmented is-compact" role="radiogroup" aria-label="Người nhận">
+        <label><input type="radio" name="claim_mode" value="self" checked><span>Chính chủ</span></label>
+        <label><input type="radio" name="claim_mode" value="proxy"><span>Nhận hộ</span></label>
       </div>
     </div>
-  </div>
+    <div class="ps-proxy" data-ps-proxy hidden>
+      <input type="text" name="actual_receiver_name" placeholder="Tên người nhận hộ" autocomplete="name" aria-label="Tên người nhận hộ">
+      <input type="text" name="actual_receiver_employee_code" placeholder="Mã nhân viên (không bắt buộc)" autocomplete="off" aria-label="Mã nhân viên người nhận thực tế">
+    </div>
+    <noscript><label class="ps-noscript"><input type="checkbox" name="confirmed" value="1"> Tôi đã nhận các kiện đã chọn</label></noscript>
+    <button type="submit" class="ps-submit" data-ps-submit>Xác nhận đã nhận</button>
+  </form>
+  {% endif %}
+</main>
+{% endwith %}
+
+<dialog class="ps-detail" data-ps-detail aria-label="Chi tiết bưu kiện">
+  <span class="ps-grabber" aria-hidden="true"></span>
+  <button type="button" class="ps-x" data-ps-detail-close aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+  <div class="ps-detail-body" data-ps-detail-body></div>
+</dialog>
 {% include 'components/ui_toast.html' %}
 {% include 'components/ui_toast_seeds.html' %}
 {% include 'admindocuments/includes/notifications.html' %}
 </body>
-<script>
-  (function () {
-    function bindProxyToggle(form) {
-      const radios = form.querySelectorAll('input[name="claim_mode"]');
-      const proxyFields = form.querySelector('[data-proxy-fields]');
-      if (!radios.length || !proxyFields) return;
-
-      const update = () => {
-        const selected = form.querySelector('input[name="claim_mode"]:checked');
-        const isProxy = selected && selected.value === 'proxy';
-        proxyFields.classList.toggle('hidden', !isProxy);
-      };
-
-      radios.forEach((radio) => radio.addEventListener('change', update));
-      update();
-    }
-
-    document.querySelectorAll('form[data-proxy-toggle]').forEach(bindProxyToggle);
-
-    const checks = Array.from(document.querySelectorAll('[data-parcel-check]'));
-    const checkAll = document.querySelector('[data-check-all]');
-    const counter = document.querySelector('[data-selected-count]');
-    const syncSelection = () => {
-      const n = checks.filter((c) => c.checked).length;
-      if (counter) counter.textContent = n;
-      if (checkAll) checkAll.checked = n === checks.length;
-    };
-    checks.forEach((c) => c.addEventListener('change', syncSelection));
-    if (checkAll) {
-      checkAll.addEventListener('change', () => {
-        checks.forEach((c) => { c.checked = checkAll.checked; });
-        syncSelection();
-      });
-    }
-  })();
-</script>
 </html>
