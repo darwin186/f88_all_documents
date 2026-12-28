@@ -385,11 +385,14 @@ Base: `app_documents/templates/app_documents/base_app_documents_v2.html`.
 - Toast thông báo (duyệt/nhận).
 
 ### 8) API chính
+Tài liệu tất cả API: Master Data → APIs (`/master-data/api-docs/`), đọc từ các file trong `docs/`. Thêm API mới thì viết file ở đó và khai báo trong `app_documents/api_docs.py`.
+
 - `POST /api/folder/receive-v2/` nhận quyển v2
-- `POST /api/document/<id>/note/` cập nhật ghi chú
-- `POST /api/package/create-v2/` tạo thùng v2
+- `POST /api/document/{document_id}/note/` cập nhật ghi chú
+- `POST /api/packages/create-v2/` tạo thùng v2
 - `POST /api/borrow-requests/` tạo BorrowRequest từ hệ thống khác (API key)
 - `POST /api/heartbeat/` ping online user
+- `POST /api/soft-review/v1/contracts/` đẩy hợp đồng bản mềm bằng token, xem [docs/soft-review-api.md](docs/soft-review-api.md)
 - `GET /api/reports/v1/` báo cáo và dữ liệu chứng từ chỉ đọc bằng token, xem [docs/report-api.md](docs/report-api.md)
 - `GET /api/reports/v1/tables/` kéo bảng về database BI bằng `scripts/bi_sync.py`, xem [docs/bi-table-sync.md](docs/bi-table-sync.md)
 

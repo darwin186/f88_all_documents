@@ -1,4 +1,21 @@
-<form method="get" class="ui-panel ui-stack">
-  <div class="ui-grid">{% include 'app_soft_review/fields.html' with form=filter_form %}</div>
-  <div class="ui-toolbar"><span class="ui-muted">Số liệu và file xuất theo toàn bộ bộ lọc.</span><div class="ui-btn-group"><a class="ui-btn ui-btn-secondary" href="{{ request.path }}?date_from=&date_to=">Bỏ lọc</a><button class="ui-btn ui-btn-primary" type="submit">Áp dụng bộ lọc</button></div></div>
+{# Bộ lọc gọn: ô hay dùng ở hàng đầu, phần còn lại trong Mở rộng (tự mở khi đang lọc theo các ô đó). #}
+<form method="get" class="ui-panel ui-filter" aria-label="Bộ lọc hợp đồng">
+  <div class="ui-filter-row">
+    <div class="ui-field"><div class="ui-date" data-ui-date data-mode="range" data-shortcuts="yesterday,today,7,30,month"><input id="filter-dates" name="dates" value="{{ filter_form.dates.value|default:'' }}" placeholder="Ngày phát sinh" aria-label="Ngày phát sinh"></div>{{ filter_form.dates.errors }}</div>
+    <div class="ui-field"><input id="filter-q" type="search" name="q" value="{{ filter_form.q.value|default:'' }}" placeholder="Tìm mã HĐ, GNN, khách hàng" aria-label="Tìm mã hợp đồng, GNN hoặc khách hàng"></div>
+    <div class="ui-field">{% include 'components/ui_select.html' with field=filter_form.shop placeholder='Tất cả PGD' limit=800 %}{{ filter_form.shop.errors }}</div>
+    <div class="ui-field">{% include 'components/ui_select.html' with field=filter_form.result placeholder='Tất cả kết quả' %}</div>
+    <div class="ui-btn-group">
+      <button type="button" class="ui-btn ui-btn-secondary" data-filter-toggle aria-expanded="{% if filter_more %}true{% else %}false{% endif %}" aria-controls="filter-more">{% if filter_more %}Thu gọn{% else %}Mở rộng{% endif %}</button>
+      <a class="ui-btn ui-btn-secondary" href="{{ request.path }}">Xóa</a>
+      <button class="ui-btn ui-btn-primary" type="submit">Lọc</button>
+    </div>
+  </div>
+  <div id="filter-more" class="ui-filter-more"{% if not filter_more %} hidden{% endif %}>
+    <div class="ui-field">{% include 'components/ui_select.html' with field=filter_form.region placeholder='Tất cả vùng' %}</div>
+    <div class="ui-field">{% include 'components/ui_select.html' with field=filter_form.asset_type placeholder='Tất cả tài sản' %}</div>
+    {% if not batch %}<div class="ui-field">{% include 'components/ui_select.html' with field=filter_form.batch placeholder='Tất cả đợt kiểm' %}</div>{% endif %}
+    <div class="ui-field">{% include 'components/ui_select.html' with field=filter_form.operations placeholder='Người duyệt Vận hành' %}</div>
+    <div class="ui-field">{% include 'components/ui_select.html' with field=filter_form.compliance placeholder='Người duyệt QTRR' %}</div>
+  </div>
 </form>

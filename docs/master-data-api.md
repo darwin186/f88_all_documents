@@ -1,79 +1,116 @@
-# Master Data API v1
+# API danh mục PGD
 
-Admin UI: `/master-data/`. Central token management: `/master-data/tokens/`.
-Interactive documentation: `/master-data/api-docs/`.
+Đọc và cập nhật danh mục phòng giao dịch (PGD), trưởng PGD và bộ quản lý. Code: `app_documents/master_data.py`. Màn hình: `/master-data/`.
 
-## Authentication
+## Xác thực
 
-- Django admin session: Super Admin or group `admin`; PATCH requires CSRF.
-- Machine integrations: `Authorization: Bearer <token>`; no session/CSRF required.
-- Create a PGD token in the central UI. GET requires `master_data:shops:read`;
-  PATCH requires `master_data:shops:write`. Select both for read/write access.
-- Tokens only show once and are stored as SHA-256 hashes. Revocation is immediate.
-- The creator must remain active and retain admin rights. Invalid Authorization
-  does not fall back to a valid session. Tokens cannot access the administration UI.
-- Existing GDDB tokens and batch scope `master_data:write` do not grant these rights.
+Có hai cách, không truy cập ẩn danh:
 
-## Endpoints
+- **Token, cho tích hợp máy với máy:** `Authorization: Bearer <token>`, không cần cookie hay CSRF. Tạo tại `/master-data/tokens/`, mục **Master Data · PGD**.
+- **Phiên đăng nhập của admin hoặc Super Admin:** `PATCH` cần thêm header `X-CSRFToken`.
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/master-data/v1/shops/?q=9101&active=true&page=1` | Search code/name/email, filter active, 100 results/page |
-| GET | `/api/master-data/v1/shops/{shop_id}/` | Shop details and orgchart |
-| PATCH | `/api/master-data/v1/shops/{shop_id}/` | Update provided fields only |
+| Quyền | Dùng cho |
+|---|---|
+| `master_data:shops:read` | `GET` |
+| `master_data:shops:write` | `PATCH` |
 
-PATCH supports `shop_email` (valid email <=100 chars; empty string clears),
-`is_shop_active` (boolean), and `manager_id` (existing currently valid Manager PK).
-Use shop PK, not shop code, in the path. Closing records today's date; reopening
-clears it. No deletion or edits to manager personal records.
+- Hai quyền độc lập; chọn cả hai nếu cần đọc và ghi.
+- Token chỉ hiện một lần, hệ thống chỉ lưu hash. Thu hồi có hiệu lực ngay.
+- Người tạo token phải còn hoạt động và còn quyền admin.
+- Gửi `Authorization` sai thì API trả lỗi, không chuyển sang dùng phiên đăng nhập.
+- Token GDĐB và quyền intake `master_data:write` không dùng được cho API này. Token không vào được màn quản trị.
 
-```sh
-curl -X PATCH 'https://<host>/api/master-data/v1/shops/123/' \
-  -H 'Authorization: Bearer <token>' \
-  -H 'Content-Type: application/json' \
-  -d '{"shop_email":"pgd@example.com"}'
+## Các endpoint
+
+| Method | Đường dẫn | Việc |
+|---|---|---|
+| GET | `/api/master-data/v1/shops/` | Danh sách, 100 PGD mỗi trang |
+| GET | `/api/master-data/v1/shops/{shop_id}/` | Chi tiết một PGD và orgchart |
+| PATCH | `/api/master-data/v1/shops/{shop_id}/` | Cập nhật các trường được gửi |
+
+`shop_id` là khóa chính, không phải `shop_code`.
+
+Tham số của danh sách, ví dụ `?q=4303&active=true&page=1`:
+
+- `q`: mã PGD, tên, email, hoặc tên, mã nhân viên, email của trưởng PGD.
+- `active`: `true` hoặc `false`; bỏ qua để lấy cả hai.
+- `page`: số trang.
+
+## Cập nhật PGD
+
+```bash
+curl -X PATCH "https://<máy-chủ>/api/master-data/v1/shops/123/" \
+  -H "Authorization: Bearer $MASTER_DATA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"shop_email": "pgd@example.com"}'
 ```
 
-List response: `count`, `page`, `pages`, `results`. Details/PATCH response:
-`shop_id`, `shop_code`, `shop_name`, `shop_email`, `is_shop_active`,
-`shop_closed_date`, `manager_id`, `orgchart`.
-Orgchart uses AreaManager/RegionManager relations (legacy snapshots as fallback),
-not UserProfile.region. Inspect Manager `is_current` and each manager `is_active`.
+Trường không gửi được giữ nguyên. Gửi trường lạ thì cả yêu cầu bị từ chối.
 
-Status codes: 200 success, 400 invalid payload, 401 invalid/missing authentication,
-403 missing scope/admin rights or failed CSRF, 404 missing shop, 405 invalid method.
-CSRF/404 responses may use Django's default HTML. Changes record actor, token_id
-(if token authenticated), and before/after values in Django admin LogEntry.
+| Trường | Quy tắc |
+|---|---|
+| `shop_email` | Email tối đa 100 ký tự; chuỗi trống để xóa |
+| `shop_manager_name` | Tên trưởng PGD |
+| `shop_manager_employee_code` | Mã nhân viên trưởng PGD, bắt đầu bằng F |
+| `shop_manager_email` | Email tối đa 254 ký tự; muốn có email thì phải có tên và mã nhân viên |
+| `is_shop_active` | `true` hoặc `false`. Tắt thì ghi ngày đóng cửa là hôm nay, bật lại thì xóa ngày đóng cửa |
+| `manager_id` | Bộ quản lý QLKV/QLV đang hiệu lực, tách biệt với trưởng PGD |
 
-## Existing integrations
+Không xóa PGD và không sửa thông tin cá nhân của quản lý qua API.
 
-GDDB and external document intake keep their tables, credentials, headers,
-endpoints and scopes. Their management forms now live in the central UI.
-Only Super Admin can create/revoke GDDB tokens, as before. The old GDDB
-`?tab=tokens` link redirects to the central UI. Intake batch monitoring stays
-on its existing screen with a link to central token management.
+## Kết quả
 
-## Excel round-trip (admin session only)
+Danh sách trả `count`, `page`, `pages`, `results`. Chi tiết và `PATCH` trả một PGD:
 
-Use Export Excel / Import Excel on `/master-data/`. POST `/master-data/jobs/`
-with form field `kind=export` or multipart `kind=import`, `file=<xlsx>`;
-both require an admin session and CSRF. These operations are not available to
-Bearer tokens. GET `/master-data/jobs/{id}/` polls persisted status/progress;
-GET `/master-data/jobs/{id}/download/` downloads the export or validation report.
+```json
+{
+  "shop_id": 123,
+  "shop_code": 4303,
+  "shop_name": "PGD ví dụ",
+  "shop_email": "pgd@example.com",
+  "is_shop_active": true,
+  "shop_manager_name": "Nguyễn Văn A",
+  "shop_manager_employee_code": "F12345",
+  "shop_manager_email": "truong-pgd@example.com",
+  "shop_closed_date": null,
+  "manager_id": 456,
+  "orgchart": {
+    "manager_code": "QLV001QLKV001",
+    "is_current": true,
+    "area_manager": {"name": "…", "email": "…", "is_active": true},
+    "region_manager": {"name": "…", "email": "…", "is_active": true}
+  }
+}
+```
 
-Export includes every shop, regardless of page/filter. Edit only `shop_email`,
-`is_shop_active` (TRUE/FALSE), and `manager_id` on sheet PGD. Sheet Manager lists
-IDs and validity for reference. Keep shop identifiers and hidden `_snapshot`
-unchanged. Omitting rows does not delete shops. Import does not create shops or
-modify managers. Maximum upload: 10 MB, 10,000 rows, .xlsx only.
+- `is_current` chỉ cho biết bộ quản lý còn hiệu lực; xem thêm `is_active` của từng người.
+- `is_active` là `null` khi chỉ có thông tin cũ, chưa gắn với danh mục quản lý.
 
-Celery validates all rows and checks signed snapshots against current records
-under row locks before atomically applying changes with audit entries. Any error
-rejects the entire file; download its error workbook, correct/export again, retry.
-Broker failures are recorded as failed rather than leaving a queued spinner.
-UI stops polling after repeated connection failures or a job stale for 20 minutes;
-check worker and refresh for its eventual status. Jobs persist across page reloads.
-Only one queued/running export and one queued/running import can exist globally.
-A duplicate request returns 409 with the current job ID. Database uniqueness
-enforces this across tabs/admins. UI locks each action until its job finishes and
-shows only the latest export/import state, without job history.
+## Mã lỗi
+
+| HTTP | Khi nào |
+|---|---|
+| 400 | Dữ liệu sai hoặc có trường không hỗ trợ |
+| 401 | Thiếu xác thực, token sai hoặc đã thu hồi |
+| 403 | Token thiếu quyền, người tạo không còn là admin, hoặc CSRF sai |
+| 404 | Không có PGD |
+| 405 | Sai method |
+
+Lỗi CSRF và 404 có thể trả HTML thay vì JSON. Mỗi thay đổi được ghi trong Django Admin LogEntry, gồm người thực hiện, `token_id` và giá trị trước, sau.
+
+## Nhập và xuất Excel
+
+Chỉ dùng được khi đăng nhập bằng tài khoản admin, không dùng được bằng token.
+
+| Method | Đường dẫn | Việc |
+|---|---|---|
+| POST | `/master-data/jobs/` | Form `kind=export`, hoặc multipart `kind=import` và `file=<xlsx>` |
+| GET | `/master-data/jobs/{job_id}/` | Trạng thái và tiến độ |
+| GET | `/master-data/jobs/{job_id}/download/` | Tải file xuất hoặc báo cáo lỗi |
+
+- File xuất có toàn bộ PGD, không theo bộ lọc. Chỉ sửa `shop_email`, `is_shop_active` (TRUE/FALSE) và `manager_id` ở sheet PGD. Sheet Manager liệt kê ID và hiệu lực để tra cứu.
+- Giữ nguyên mã PGD và cột ẩn `_snapshot`. Bỏ dòng không làm xóa PGD; nhập không tạo PGD mới.
+- Tối đa 10 MB, 10.000 dòng, chỉ `.xlsx`.
+- Một dòng lỗi thì cả file bị từ chối. Tải báo cáo lỗi, sửa hoặc xuất lại rồi nhập lại.
+- Cả hệ thống chỉ chạy một lượt xuất và một lượt nhập cùng lúc. Yêu cầu trùng trả 409 kèm mã job đang chạy.
+- Xử lý bằng Celery. Job đứng quá 20 phút thì kiểm tra worker rồi tải lại trang.

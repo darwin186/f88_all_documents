@@ -43,10 +43,22 @@ main.ui-module-main { min-width: 0; padding-top: 88px; }
 .ui-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .ui-field textarea {
   box-sizing: border-box; width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-input); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-fs-md); line-height: 1.4;
 }
+/* The Date component draws its own box; keep its inner input from getting a second one. */
+.ui-field .ui-date[data-ui-date] .ui-date-field .ui-date-input { min-height: 0; height: 26px; padding: 0; }
 .ui-field textarea { min-height: 80px; resize: vertical; }
 .ui-field input:focus-visible, .ui-field textarea:focus-visible { outline: 2px solid var(--ui-ws-focus); border-color: var(--ui-primary); outline-offset: 0; }
 .ui-field .helptext, .ui-help { display: block; margin-top: 4px; color: var(--ui-text-muted); font-size: var(--ui-fs-sm); }
 .ui-field .errorlist, .ui-form-errors { margin: 4px 0 0; padding-left: 16px; color: var(--ui-ws-danger-text); }
+.ui-filter { display: grid; gap: 12px; padding: 12px; }
+.ui-filter-row { display: grid; grid-template-columns: minmax(170px, 1.3fr) minmax(150px, 1.5fr) minmax(130px, 1.2fr) minmax(130px, 1fr) auto; gap: 12px; align-items: start; }
+.ui-filter-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+.ui-form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.ui-form-row .ui-field { flex: 0 1 300px; }
+.ui-select-inline { width: 230px; max-width: 100%; }
+.ui-selection { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-input); background: var(--ui-primary-soft); }
+.ui-assign-row { padding-top: 12px; border-top: 1px solid var(--ui-border); }
+@media (max-width: 960px) { .ui-filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ui-filter-row > .ui-btn-group { grid-column: 1 / -1; justify-content: flex-end; } }
+@media (max-width: 600px) { .ui-filter-row { grid-template-columns: minmax(0, 1fr); } }
 .ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 12px; }
 .ui-stat { padding: 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-menu); background: var(--ui-surface); }
 .ui-stat dt { color: var(--ui-text-muted); font-size: var(--ui-fs-sm); }
@@ -69,9 +81,32 @@ main.ui-module-main { min-width: 0; padding-top: 88px; }
 .ui-description dt { color: var(--ui-text-muted); font-size: var(--ui-fs-sm); }
 .ui-description dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: var(--ui-fs-md); font-weight: 500; }
 .ui-check { display: flex; gap: 8px; align-items: center; min-height: 28px; margin-bottom: 4px; cursor: pointer; }
-.ui-check input, .ui-check-cell input, .ui-field input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--ui-primary); cursor: pointer; }
+.ui-check input, .ui-check-cell input, .ui-field input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; color: var(--ui-primary); accent-color: var(--ui-primary); cursor: pointer; }
 .ui-check-cell { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; margin: -6px; cursor: pointer; }
 .ui-pre { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ui-text-muted); font-size: var(--ui-fs-sm); }
+.ui-code-block { margin: 0; padding: 12px 14px; overflow-x: auto; border-radius: var(--ui-radius-input); background: var(--ui-surface-subtle); color: var(--ui-text); font-family: var(--ui-font-code, monospace); font-size: var(--ui-fs-md); line-height: 1.6; }
+.ui-doc { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
+/* The shared <main> is a scroll container, which would keep the table of contents from sticking. */
+main.ui-doc-main { min-width: 0; overflow: visible; }
+.ui-doc-toc { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow-y: auto; }
+.ui-doc-toc a { display: block; padding: 5px 0; color: var(--ui-text-muted); text-decoration: none; }
+.ui-doc-toc a:hover { color: var(--ui-primary-text); }
+.ui-prose { font-size: var(--ui-fs-lg); line-height: 1.65; }
+.ui-prose > :last-child { margin-bottom: 0; }
+.ui-prose h2 { margin: 28px 0 10px; font-size: var(--ui-font-title); }
+.ui-prose h3 { margin: 20px 0 8px; font-size: 13px; }
+.ui-prose > :first-child { margin-top: 0; }
+.ui-prose h2, .ui-prose h3 { scroll-margin-top: 84px; }
+.ui-prose p, .ui-prose ul, .ui-prose ol, .ui-prose .ui-table-scroll, .ui-prose .ui-code-block { margin: 0 0 12px; }
+.ui-prose p, .ui-prose ul, .ui-prose ol { max-width: 100ch; }
+.ui-prose ul { padding-left: 18px; list-style: disc; }
+.ui-prose ol { padding-left: 20px; list-style: decimal; }
+.ui-prose li { margin-bottom: 4px; }
+.ui-prose a { color: var(--ui-primary-text); font-weight: 600; }
+.ui-prose :not(pre) > code { padding: 1px 4px; border-radius: 4px; background: var(--ui-surface-subtle); font-family: var(--ui-font-code, monospace); font-size: .92em; overflow-wrap: anywhere; }
+.ui-prose .ui-table code { overflow-wrap: break-word; }
+.ui-prose .ui-table { font-size: var(--ui-fs-lg); }
+@media (max-width: 960px) { .ui-doc { grid-template-columns: minmax(0, 1fr); } .ui-doc-toc { position: static; max-height: none; } }
 .ui-review-actions { position: sticky; bottom: 8px; z-index: 15; padding: 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-menu); background: var(--ui-surface); }
 .ui-review-cell { min-width: 240px; }
 .ui-review-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--ui-border); align-items: start; }
@@ -83,6 +118,6 @@ main.ui-module-main { min-width: 0; padding-top: 88px; }
 @media (pointer: coarse) {
   .ui-module-link, .ui-tab, .ui-workspace .ui-btn, .ui-workspace details > summary { min-height: 44px; }
   .ui-module-link, .ui-tab { display: inline-flex; align-items: center; }
-  .ui-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px; }
+  .ui-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .ui-field .ui-date-field { min-height: 44px; }
   .ui-check, .ui-check-cell { min-height: 44px; min-width: 44px; }
 }

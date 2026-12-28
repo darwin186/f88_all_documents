@@ -355,12 +355,6 @@ def shop_api(request, shop_id):
 
 @admin_only
 @require_http_methods(["GET"])
-def api_docs(request):
-    return render(request, "app_documents/master_data_api.html", get_user_context(request.user))
-
-
-@admin_only
-@require_http_methods(["GET"])
 def tokens_page(request):
     from .report_api import DEFAULT_TOKEN_DAYS, TOKEN_DAYS  # report_api đã import module này
     response = render(request, "app_documents/master_data_tokens.html", {

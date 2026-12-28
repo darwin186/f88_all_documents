@@ -3,6 +3,7 @@ import io
 import json
 import secrets
 import statistics
+from collections import Counter
 from datetime import date, timedelta
 from functools import wraps
 from urllib.parse import urlparse
@@ -25,13 +26,16 @@ from openpyxl import Workbook
 
 from app_documents.models import Shop
 from app_documents.utils import get_allowed_screens
-from .access import can_postcheck, can_review, is_admin, require_admin, visible_contracts
-from .forms import AssignmentForm, BatchForm, CriterionForm, FiltersForm, GroupForm, OutcomeForm
+from .access import can_postcheck, can_review, is_admin, require_admin, reviewers_for, visible_contracts
+from .forms import AssignmentForm, BatchForm, CriterionForm, FiltersForm, GroupForm, OutcomeForm, person_label
 from .models import AuditLog, BatchContract, ImportJob, Lane, Review, ReviewBatch, ReviewCriterion, ReviewGroup, ReviewOutcome, SoftContract, WeeklyBook
-from .services.books import generate_book
+from .services.books import generate_book, unbooked_errors
 from .services.catalog import suggested
 from .services.importing import HEADERS, create_import, parse_date
-from .services.workflow import add_manual, assign_random, audit, confirm_batch, postcheck, preview_batch, reassign, save_review, start_review
+from .services.workflow import (
+    add_manual, assign_random, assign_reviewer, audit, confirm_batch, is_own_result, pause_review, postcheck, preview_batch,
+    reassign, release_contracts, save_review, saved_member_ids, set_batch_active, start_review,
+)
 
 
 def workspace(view):
@@ -56,9 +60,14 @@ def error_message(exc):
 
 def filtered(request, batch=None):
     data = request.GET.copy()
-    if not any(key in data for key in ("date_from", "date_to")) and batch is None:
-        today = timezone.now().date().isoformat()
-        data["date_from"] = data["date_to"] = today
+    if "dates" not in data:
+        if "date_from" in data or "date_to" in data:
+            # Links saved before the two date boxes became one range.
+            first, last = data.get("date_from", ""), data.get("date_to", "")
+            data["dates"] = f"{first} to {last}" if first or last else ""
+        elif batch is None:
+            # Web-Ops data arrives for the previous day (T-1).
+            data["dates"] = (timezone.now().date() - timedelta(days=1)).isoformat()
     form = FiltersForm(data)
     qs = visible_contracts(request.user)
     # Filter menus reveal only organizations, batches and assignees already in the user's scope.
@@ -71,7 +80,7 @@ def filtered(request, batch=None):
         qs = qs.filter(membership__batch=batch)
     if not form.is_valid():
         return qs.none(), form
-    values = form.cleaned_data
+    values = {**form.cleaned_data, "date_from": form.cleaned_data["dates"][0], "date_to": form.cleaned_data["dates"][1]}
     for key, lookup in (("date_from", "business_date__gte"), ("date_to", "business_date__lte"), ("shop", "shop"), ("region", "shop__region_id"), ("asset_type", "asset_type"), ("batch", "membership__batch")):
         if values.get(key):
             qs = qs.filter(**{lookup: values[key]})
@@ -87,7 +96,18 @@ def filtered(request, batch=None):
     elif result == "pass":
         qs = qs.filter(membership__reviews__result="pass").exclude(membership__reviews__result="fail")
     elif result == "pending":
-        qs = qs.exclude(membership__reviews__first_completed_at__isnull=False)
+        # A contract stays pending while any relevant lane is open, even if the other lane is finished.
+        unfinished = Review.objects.filter(first_completed_at__isnull=True)
+        lanes = [lane for lane in Lane.values if values.get(lane)]
+        if lanes:
+            unfinished = unfinished.filter(lane__in=lanes)
+        if not is_admin(request.user):
+            unfinished = unfinished.filter(assigned_to=request.user)
+        pending = Q(pk__in=unfinished.values("member__contract"))
+        if is_admin(request.user) and not lanes:
+            # Contracts nobody has been assigned to yet have no review row at all.
+            pending |= Q(membership__reviews__isnull=True)
+        qs = qs.filter(pending)
     return qs.distinct(), form
 
 
@@ -95,8 +115,13 @@ def rows_context(request, qs, form):
     stats = qs.aggregate(total=Count("pk", distinct=True), cars=Count("pk", filter=Q(asset_type="car"), distinct=True),
                          motorbikes=Count("pk", filter=Q(asset_type="motorbike"), distinct=True))
     page = Paginator(qs.prefetch_related("membership__reviews__assigned_to"), 50).get_page(request.GET.get("page"))
+    for contract in page:
+        member = getattr(contract, "membership", None)
+        reviews = {review.lane: review for review in member.reviews.all()} if member else {}
+        contract.lane_reviews = [reviews.get(lane) for lane in Lane.values]
     params = request.GET.copy(); params.pop("page", None)
-    return {"page": page, "filter_form": form, "stats": stats, "filter_query": params.urlencode(),
+    more = sum(bool(form.data.get(key)) for key in ("region", "asset_type", "batch", *Lane.values))
+    return {"page": page, "filter_form": form, "filter_more": more, "stats": stats, "filter_query": params.urlencode(),
             "manual_batches": ReviewBatch.objects.filter(active=True) if is_admin(request.user) else []}
 
 
@@ -108,7 +133,9 @@ def manual_add_many(request):
         ids = request.POST.getlist("contract_ids")
         if not ids or len(ids) > 500 or any(not value.isdecimal() for value in ids):
             raise ValidationError("Chọn từ 1 đến 500 hợp đồng để thêm vào đợt.")
-        batch = get_object_or_404(ReviewBatch, pk=request.POST.get("batch"), active=True)
+        batch = ReviewBatch.objects.filter(pk=request.POST.get("batch") or 0, active=True).first()
+        if not batch:
+            raise ValidationError("Chọn một đợt đang chạy để thêm hợp đồng.")
         with transaction.atomic():
             contracts = list(SoftContract.objects.select_for_update().filter(pk__in=sorted(set(map(int, ids)))).order_by("pk"))
             if len(contracts) != len(set(ids)):
@@ -253,7 +280,7 @@ def reviewer_stats(batch):
         row["done"] += bool(review.first_completed_at)
         row["fail"] += review.result == "fail"
         row["postchecks"] += len(review.post_checks.all())
-        if review.first_completed_at:
+        if review.first_completed_at and review.started_at:
             row["times"].append(review.elapsed_seconds)
     for row in groups.values():
         row["remaining"] = row["assigned"] - row["done"]
@@ -270,9 +297,20 @@ def batch_detail(request, pk):
     batch = get_object_or_404(ReviewBatch, pk=pk)
     if not is_admin(request.user) and not visible_contracts(request.user).filter(membership__batch=batch).exists():
         raise PermissionDenied
-    form = AssignmentForm(request.POST or None)
+    action = request.POST.get("action", "assign")
+    form = AssignmentForm(request.POST if request.method == "POST" and action == "assign" else None)
     if request.method == "POST":
         require_admin(request.user)
+        if action in ("close", "reopen", "release"):
+            try:
+                if action == "release":
+                    messages.success(request, f"Đã gỡ {release_contracts(request.user, pk)} hợp đồng khỏi đợt. Các hợp đồng này có thể lấy mẫu lại.")
+                else:
+                    set_batch_active(request.user, pk, action == "reopen")
+                    messages.success(request, "Đã mở lại đợt kiểm." if action == "reopen" else "Đã đóng đợt kiểm.")
+            except ValidationError as exc:
+                messages.error(request, error_message(exc))
+            return redirect("soft_review:batch_detail", pk=pk)
         if form.is_valid():
             try:
                 count = assign_random(request.user, batch.pk, form.cleaned_data["lane"], list(form.cleaned_data["reviewers"].values_list("pk", flat=True)), form.cleaned_data["count"], secrets.token_hex(16))
@@ -284,6 +322,7 @@ def batch_detail(request, pk):
     if request.GET.get("export") == "xlsx":
         return export_contracts(qs)
     return render(request, "app_soft_review/batch_detail.html", context(request, section="batches", batch=batch,
+        releasable=batch.members.exclude(pk__in=saved_member_ids(batch.members.all())).count() if is_admin(request.user) else 0,
         assignment_form=form, reviewers=reviewer_stats(batch) if is_admin(request.user) else [], **rows_context(request, qs, filters)))
 
 
@@ -300,7 +339,12 @@ def contract_detail(request, pk):
         try:
             action = request.POST.get("action")
             if action == "manual":
-                add_manual(request.user, contract.pk, request.POST.get("batch"))
+                add_manual(request.user, contract.pk, request.POST.get("batch"),
+                           {value: request.POST.get(f"reviewer_{value}") for value in Lane.values})
+            elif action == "assign" and member:
+                assign_reviewer(request.user, member.pk, lane, request.POST.get("reviewer"))
+            elif action == "remove" and member:
+                release_contracts(request.user, member.batch_id, contract.pk)
             elif action == "reassign" and review:
                 reassign(request.user, review.pk, request.POST.get("reviewer"))
             elif action == "postcheck" and review:
@@ -313,10 +357,14 @@ def contract_detail(request, pk):
             messages.success(request, "Đã lưu và ghi lịch sử thay đổi.")
             paused = "&paused=1" if action == "draft" else ""
             return redirect(f'{reverse("soft_review:contract_detail", args=[pk])}?tab={tab}&lane={lane}{paused}')
-        except (ValidationError, IntegrityError, ValueError, ReviewBatch.DoesNotExist, get_user_model().DoesNotExist) as exc:
+        except (ValidationError, IntegrityError, ValueError, BatchContract.DoesNotExist, Review.DoesNotExist, get_user_model().DoesNotExist) as exc:
             messages.error(request, error_message(exc))
         if member:
             review = member.reviews.filter(lane=lane).first()
+    assigned = {item.lane: item for item in member.reviews.select_related("assigned_to")} if member else {}
+    lanes = [{"value": value, "label": label, "review": assigned.get(value),
+              "people": [(person.pk, person_label(person)) for person in reviewers_for(value)] if is_admin(request.user) else []}
+             for value, label in Lane.choices]
     criteria = []
     outcomes = []
     if member:
@@ -337,10 +385,10 @@ def contract_detail(request, pk):
         form_revision=request.POST.get("revision", review.revision if review else 0),
         review_note=request.POST.get("note", review.note if review else "") if request.POST.get("action") in ("draft", "final") else (review.note if review else ""),
         editable=bool(review and member.batch.active and (is_admin(request.user) or (review.assigned_to_id == request.user.pk and can_review(request.user, lane)))),
-        can_postcheck=can_postcheck(request.user), history=contract.history.select_related("actor")[:200],
-        reviews=member.reviews.select_related("assigned_to") if member else [],
+        timed=bool(review and review.assigned_to_id == request.user.pk),
+        can_postcheck=can_postcheck(request.user), own_result=bool(review and is_own_result(request.user, review)), history=contract.history.select_related("actor")[:200],
+        lanes=lanes, removable=bool(member and is_admin(request.user) and not saved_member_ids([member]).exists()),
         available_batches=ReviewBatch.objects.filter(active=True) if is_admin(request.user) else [],
-        users=get_user_model().objects.filter(is_active=True).filter(Q(groups__name__in=["checker", "risk", "admin"]) | Q(is_superuser=True)).distinct() if is_admin(request.user) else [],
         postchecks=review.post_checks.select_related("actor") if review else []))
 
 
@@ -351,13 +399,25 @@ def review_start(request, pk):
     if not review.member.batch.active:
         return JsonResponse({"error": "Đợt kiểm đã đóng."}, status=400)
     review = start_review(request.user, pk)
-    return JsonResponse({"elapsed_seconds": review.elapsed_seconds, "running": bool(review.running_since), "revision": review.revision})
+    running = review.running_since
+    # The timer may already be running (second tab, reload): include the time since it started.
+    elapsed = review.elapsed_seconds + (max(0, int((timezone.now() - running).total_seconds())) if running else 0)
+    return JsonResponse({"elapsed_seconds": elapsed, "running": bool(running), "session": running.isoformat() if running else "", "revision": review.revision})
+
+
+@workspace
+@require_POST
+def review_pause(request, pk):
+    get_object_or_404(Review, pk=pk)
+    review = pause_review(request.user, pk, request.POST.get("session", ""))
+    return JsonResponse({"elapsed_seconds": review.elapsed_seconds, "running": bool(review.running_since)})
 
 
 @workspace
 def books(request):
     require_admin(request.user)
     today = timezone.now().date()
+    this_week = today - timedelta(days=today.weekday())
     if request.method == "POST":
         try:
             book = generate_book(request.user, parse_date(request.POST.get("week_start")))
@@ -372,8 +432,12 @@ def books(request):
     for book in weekly:
         submitted = ShopSubmission.objects.filter(campaign=book.campaign, shop_id__in=book.entries.values("contract__shop_id")).values("shop_id").distinct().count()
         book.response_percent = round(submitted * 100 / book.shops) if book.shops else 0
-    return render(request, "app_soft_review/books.html", context(request, section="books", books=weekly,
-        default_week=(today - timedelta(days=today.weekday() + 7)).isoformat()))
+    waiting = Counter(item["week"] for item in unbooked_errors().values())
+    # The recent quarter, plus any older or later week that still has errors waiting.
+    weeks = sorted({this_week - timedelta(days=7 * number) for number in range(13)} | set(waiting), reverse=True)
+    week_options = [{"start": week, "end": week + timedelta(days=6), "number": week.isocalendar()[1], "waiting": waiting.get(week, 0)} for week in weeks]
+    return render(request, "app_soft_review/books.html", context(request, section="books", books=weekly, waiting=sorted(waiting.items()),
+        week_options=week_options, default_week=this_week - timedelta(days=7)))
 
 
 @workspace

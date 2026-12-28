@@ -42,8 +42,8 @@ Bảng mới tự động có trong API. Khi thêm cột bí mật mà tên khô
 | Đường dẫn | Nội dung |
 |---|---|
 | `/api/reports/v1/tables/` | Danh sách bảng, khóa chính, cột và kiểu |
-| `/api/reports/v1/tables/<bảng>/` | Dòng dữ liệu; tham số `since`, `after`, `limit` (tối đa 10.000) |
-| `/api/reports/v1/tables/<bảng>/keys/` | Mọi khóa chính; tham số `after`, `limit` (tối đa 50.000) |
+| `/api/reports/v1/tables/{name}/` | Dòng dữ liệu; tham số `since`, `after`, `limit` (tối đa 10.000) |
+| `/api/reports/v1/tables/{name}/keys/` | Mọi khóa chính; tham số `after`, `limit` (tối đa 50.000) |
 
 Nếu tự viết bên nhận:
 

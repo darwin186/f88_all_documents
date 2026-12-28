@@ -69,7 +69,8 @@ class ImportJob(models.Model):
         DONE = "done", "Hoàn thành"
         FAILED = "failed", "Thất bại"
 
-    source_file = models.FileField(storage=private_import_storage, upload_to="%Y/%m/")
+    # Empty for imports pushed through the API, which have no file.
+    source_file = models.FileField(storage=private_import_storage, upload_to="%Y/%m/", blank=True)
     filename = models.CharField(max_length=255)
     checksum = models.CharField(max_length=64)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.QUEUED)
@@ -79,6 +80,9 @@ class ImportJob(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    # API only: the caller's request_id makes a retry return the first result instead of importing again.
+    request_key = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    api_token = models.ForeignKey("app_documents.ExternalDocumentIntakeToken", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
         ordering = ["-id"]
@@ -88,6 +92,7 @@ class ImportRejection(models.Model):
     job = models.ForeignKey(ImportJob, on_delete=models.CASCADE, related_name="rejections")
     row_number = models.PositiveIntegerField()
     loan_code = models.CharField(max_length=100, blank=True)
+    code = models.CharField(max_length=40, blank=True)
     reason = models.TextField()
 
 

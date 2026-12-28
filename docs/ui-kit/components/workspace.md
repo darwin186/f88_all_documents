@@ -14,7 +14,7 @@ Màn vận hành có bộ lọc, tổng số, bảng/phân trang, form cấu hì
 
 ## Anatomy
 
-Navbar module `ui-module-nav` → `ui-workspace` → bộ lọc `ui-panel` + `ui-grid` → `ui-stats` → `ui-table` trong `ui-table-scroll` → phân trang. `ui-tabs` dùng cho các tab nội dung chi tiết.
+Navbar module `ui-module-nav` → `ui-workspace` → bộ lọc `ui-panel ui-filter` → `ui-table` trong `ui-table-scroll` → phân trang. `ui-tabs` dùng cho các tab nội dung chi tiết.
 
 Navbar gồm logo về trang chủ, tên module, các chức năng chính và menu tài khoản dùng chung `components/ui_user_menu.html`. Mục hiện tại có `aria-current="page"`. Dưới 1100px, các chức năng xuống hàng thứ hai và cuộn ngang trong navbar; `ui-module-main` chừa đúng khoảng trống bên dưới. Các mục quản trị vẫn theo quyền của server.
 
@@ -32,6 +32,13 @@ Màn chi tiết dùng `ui-description`. Nội dung duyệt dùng `ui-review-row`
 | Không đạt | `ui-badge-danger` | danger-soft + danger-text |
 | Chỉ dẫn thường trực | `ui-note` | Không thay Toast thông báo kết quả thao tác |
 | Cảnh báo dữ liệu | `ui-note-warning` | Nhãn giải thích, màu danger |
+| Bộ lọc gọn | `ui-filter` > `ui-filter-row` + `ui-filter-more` | Tối đa 4 ô hay dùng và nhóm nút Mở rộng/Xóa/Lọc trên một hàng; ô còn lại trong `ui-filter-more` (`hidden`), tự mở khi đang lọc theo các ô đó. Dưới 960px hai cột, dưới 600px một cột |
+| Form một hàng | `ui-form-row` | Ô nhập và nút canh đáy, tự xuống hàng |
+| Thanh chọn nhiều | `ui-selection` | Chỉ hiện khi đã chọn dòng; nêu số dòng và thao tác |
+| Select trong hàng nút | `ui-select-inline` | Rộng 230px |
+| Hàng phân công | `ui-assign-row` | Dùng cùng `ui-toolbar`, có đường kẻ trên |
+| Khối mã | `ui-code-block` | Trên thẻ `pre`; nền surface-subtle, font mã của kit, cuộn ngang |
+| Trang tài liệu | `ui-doc`, `ui-doc-toc`, `ui-prose` | Mục lục trái cố định, nội dung phải; về một cột dưới 960px. `ui-prose` định kiểu tiêu đề, đoạn, danh sách, mã |
 | Hai cột | `ui-split` | Tỷ lệ 2:1, về một cột dưới 760px |
 | Footer duyệt | `ui-review-actions` | Sticky dưới, nền surface, có khoảng trống cuối layout |
 

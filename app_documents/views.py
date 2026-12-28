@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import FileResponse, HttpResponse, JsonResponse, HttpResponseRedirect
+from django.http import HttpResponse, JsonResponse, HttpResponseRedirect
 from django.urls import reverse, path
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
@@ -763,9 +763,11 @@ def gddb_registration_view(request):
     active_tab = request.GET.get("tab", "list")
     if active_tab == "tokens":
         return redirect("master_data_tokens")
+    if active_tab == "api_docs" and _is_gddb_admin(request.user):
+        return redirect("master_data_api_doc", slug="gddb")
     allowed_tabs = {"list"}
     if _is_gddb_admin(request.user):
-        allowed_tabs.update({"api_docs", "manual", "batches", "configuration"})
+        allowed_tabs.update({"manual", "batches", "configuration"})
     if active_tab not in allowed_tabs:
         if active_tab != "list":
             messages.error(request, "Bạn không có quyền truy cập chức năng này.")
@@ -2105,12 +2107,7 @@ def document_intake_token_revoke_view(request, token_id):
 def document_intake_documentation_view(request):
     if not _is_gddb_admin(request.user):
         return HttpResponse(status=403)
-    return FileResponse(
-        open(settings.BASE_DIR / "docs" / "document-intake-api.md", "rb"),
-        content_type="text/markdown; charset=utf-8",
-        as_attachment=True,
-        filename="document-intake-api.md",
-    )
+    return redirect("master_data_api_doc", slug="intake")
 
 @login_required
 @require_http_methods(["POST"])

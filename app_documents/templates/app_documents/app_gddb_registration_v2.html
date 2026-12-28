@@ -28,8 +28,6 @@
   .case-mine { box-shadow: inset 3px 0 0 #10b981; }
   .case-other-owner { box-shadow: inset 3px 0 0 #ef4444; }
   .next-step-card { border-radius: 9px; border: 1px solid #e5e7eb; background: #f9fafb; padding: 8px 10px; }
-  .code-block { overflow-x: auto; border-radius: 10px; border: 1px solid #e5e7eb; background: #111827; color: #f9fafb; padding: 12px; font-size: 10px; line-height: 1.6; }
-  .doc-table th, .doc-table td { border-bottom: 1px solid #f3f4f6; padding: 8px 10px; text-align: left; vertical-align: top; }
   .drawer-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(15, 23, 42, .35); }
   .drawer-panel { position: fixed; inset: 0 0 0 auto; z-index: 80; width: min(620px, 94vw); overflow-y: auto; background: #fff; box-shadow: -18px 0 36px rgba(15, 23, 42, .14); }
   .gddb-data-scroll { min-height: 240px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -96,117 +94,7 @@
   <div class="panel rounded-lg px-4 py-3"><div class="text-[13px] font-bold text-gray-900">Giao dịch bảo đảm</div></div>
   {% endif %}
 
-  {% if active_tab == 'api_docs' %}
-  <div class="panel rounded-xl p-4 space-y-4">
-    <div>
-      <div class="text-[13px] font-bold text-gray-900">Tài liệu API intake GDĐB</div>
-      <div class="text-[10px] text-gray-500">Dành cho Prefect flow f88_product_pool đẩy dữ liệu đã xử lý lên Production.</div>
-    </div>
-
-    <div class="grid gap-3 lg:grid-cols-2">
-      <div class="rounded-xl border border-gray-100 p-3">
-        <div class="mb-2 text-[10px] font-bold text-gray-800">Endpoint</div>
-        <pre class="code-block">POST {{ request.scheme }}://{{ request.get_host }}{% url 'api_gddb_intake' %}</pre>
-      </div>
-      <div class="rounded-xl border border-gray-100 p-3">
-        <div class="mb-2 text-[10px] font-bold text-gray-800">Authorization</div>
-        <pre class="code-block">Authorization: Bearer &lt;GDDB_INTAKE_TOKEN&gt;
-X-GDDB-Token: &lt;GDDB_INTAKE_TOKEN&gt;</pre>
-        <p class="mt-2 text-[9px] text-gray-500">Chỉ cần gửi một trong hai header. Token được Super Admin tạo và gán cho một tài khoản cụ thể.</p>
-      </div>
-    </div>
-
-    <div class="rounded-xl border border-gray-100 p-3">
-      <div class="mb-2 text-[10px] font-bold text-gray-800">Payload khuyến nghị</div>
-      <pre class="code-block">{
-  "records": [
-    {
-      "contract_code": "HD001",
-      "license_plate": "30A12345",
-      "chassis_number": "RLH...",
-      "engine_number": "E123",
-      "asset_type": "Ô tô",
-      "gddb_status": "pending",
-      "contract_status": "Đang vay",
-      "source_created_date": "2026-06-18",
-      "disbursement_date": "2026-06-18",
-      "shop_name": "PGD Hà Nội",
-      "disbursement_source": "Prefect",
-      "postmini_updated": "Chưa cập nhật",
-      "source_user": "f88_product_pool",
-      "reason": "",
-      "note": "",
-      "previous_application_no": "",
-      "previous_registration_date": "",
-      "registered_by_name": "",
-      "it_ticket_code": "",
-      "pgd_note": "",
-      "source_system": "f88_product_pool",
-      "external_ref": "optional-id"
-    }
-  ],
-  "source_type": "prefect",
-  "source_url": "f88_product_pool"
-}</pre>
-    </div>
-
-    <div class="rounded-xl border border-gray-100 p-3">
-      <div class="mb-2 text-[10px] font-bold text-gray-800">Field mapping</div>
-      <div class="overflow-x-auto">
-        <table class="doc-table min-w-full text-[10px]">
-          <thead class="bg-gray-50 text-[9px] uppercase text-gray-500">
-            <tr>
-              <th>Field</th>
-              <th>Bắt buộc</th>
-              <th>Ghi chú</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td class="font-semibold">contract_code</td><td>Có</td><td>Mã hợp đồng. Thiếu field này sẽ được ghi lỗi theo dòng.</td></tr>
-            <tr><td class="font-semibold">license_plate</td><td>Không</td><td>Biển số xe, dùng trong dedupe.</td></tr>
-            <tr><td class="font-semibold">chassis_number</td><td>Không</td><td>Số khung, dùng trong dedupe.</td></tr>
-            <tr><td class="font-semibold">engine_number</td><td>Không</td><td>Số máy, dùng trong dedupe.</td></tr>
-            <tr><td class="font-semibold">asset_type</td><td>Không</td><td>Loại tài sản phục vụ dashboard, ví dụ Ô tô hoặc Xe máy. Dữ liệu cũ để trống sẽ là Chưa xác định.</td></tr>
-            <tr><td class="font-semibold">gddb_status</td><td>Không</td><td>Nhận pending/registered hoặc tiếng Việt tương ứng. Mặc định pending.</td></tr>
-            <tr><td class="font-semibold">source_created_date, disbursement_date, previous_registration_date</td><td>Không</td><td>Ưu tiên YYYY-MM-DD; hệ thống cũng parse dd/mm/YYYY, dd-mm-YYYY và serial Excel.</td></tr>
-            <tr><td class="font-semibold">postmini_updated, registered_by_name, reason, note, it_ticket_code, pgd_note</td><td>Không</td><td>Các field phục vụ xử lý trên UI.</td></tr>
-            <tr><td class="font-semibold">source_system, external_ref</td><td>Không</td><td>Thông tin truy vết nguồn; hiện chưa dùng làm khóa dedupe.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="grid gap-3 lg:grid-cols-2">
-      <div class="rounded-xl border border-gray-100 p-3">
-        <div class="mb-2 text-[10px] font-bold text-gray-800">Response thành công</div>
-        <pre class="code-block">{
-  "success": true,
-  "batch_id": 123,
-  "total_rows": 10,
-  "created_rows": 7,
-  "updated_rows": 2,
-  "skipped_rows": 1,
-  "duplicate_rows": 0,
-  "error_rows": 0,
-  "summary": {"errors": []}
-}</pre>
-      </div>
-      <div class="rounded-xl border border-gray-100 p-3">
-        <div class="mb-2 text-[10px] font-bold text-gray-800">Lỗi thường gặp</div>
-        <ul class="space-y-2 text-[10px] text-gray-600">
-          <li><span class="font-semibold text-gray-800">403 Unauthorized:</span> thiếu/sai token, token đã bị thu hồi hoặc người sở hữu đã ngừng hoạt động.</li>
-          <li><span class="font-semibold text-gray-800">400 Payload JSON không hợp lệ:</span> body không parse được JSON.</li>
-          <li><span class="font-semibold text-gray-800">400 records phải là một danh sách:</span> records không phải array.</li>
-          <li><span class="font-semibold text-gray-800">error_rows:</span> dòng thiếu contract_code hoặc lỗi dữ liệu từng record.</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-[10px] text-emerald-900">
-      Rule dedupe Production: chỉ dùng Mã hợp đồng sau khi trim, viết hoa và bỏ khoảng trắng. Mã hợp đồng đã registered sẽ bị skip; mã hợp đồng chưa registered sẽ được cập nhật bằng dữ liệu mới nhất.
-    </div>
-  </div>
-  {% elif active_tab == 'configuration' %}
+  {% if active_tab == 'configuration' %}
   <div id="reason-catalog" class="panel mb-4 overflow-hidden rounded-xl">
     <div class="border-b border-gray-100 p-4">
       <div class="text-[13px] font-bold text-gray-900">Danh mục lý do GDĐB</div>

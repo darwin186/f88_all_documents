@@ -5,7 +5,7 @@ from . import views
 from . import intake_api
 from . import master_data
 from . import raw_reports
-from . import bi_tables, report_api
+from . import api_docs, bi_tables, report_api
 
 urlpatterns = [
     path('master-data/', master_data.catalog_page, name='master_data'),
@@ -19,7 +19,8 @@ urlpatterns = [
     path('master-data/jobs/<int:job_id>/', master_data.catalog_job_status, name='master_data_job_status'),
     path('master-data/jobs/<int:job_id>/download/', master_data.catalog_job_download, name='master_data_job_download'),
     path('master-data/tokens/create/', master_data.create_shop_token, name='master_data_token_create'),
-    path('master-data/api-docs/', master_data.api_docs, name='master_data_api_docs'),
+    path('master-data/api-docs/', api_docs.index, name='master_data_api_docs'),
+    path('master-data/api-docs/<slug:slug>/', api_docs.detail, name='master_data_api_doc'),
     path('master-data/tokens/create-report/', report_api.create_report_token, name='report_token_create'),
     # API chỉ đọc cho báo cáo (token quyền reports:read / reports:rows:read).
     path('api/reports/v1/', report_api.catalog, name='report_api_catalog'),

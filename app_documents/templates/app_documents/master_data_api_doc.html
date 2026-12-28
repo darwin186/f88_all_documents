@@ -1,0 +1,15 @@
+{% extends 'app_documents/base_app_documents_v2.html' %}
+{% load static %}
+{% block title %}API {{ doc.title }} · Master Data{% endblock %}
+{% block top_nav %}{% include 'app_documents/components/top_nav_v2.html' with master_data_nav=True %}{% endblock %}
+{% block main_extra_class %}pt-20 ui-doc-main{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/ui-workspace.css' %}?v=20261226-3">{% endblock %}
+{% block content %}
+<div class="ui-workspace ui-stack">
+  <div class="ui-heading"><div><h1>API {{ doc.title }}</h1><p>{{ doc.summary }} · <code>{{ doc.path }}</code></p></div><div class="ui-btn-group"><a class="ui-btn ui-btn-secondary" href="{% url 'master_data_api_docs' %}">Tất cả tài liệu</a><a class="ui-btn ui-btn-primary" href="?download=1">Tải file</a></div></div>
+  <div class="ui-doc">
+    {% if toc %}<nav class="ui-panel ui-doc-toc" aria-label="Mục lục"><h2>Mục lục</h2>{% for anchor, title in toc %}<a href="#{{ anchor }}">{{ title }}</a>{% endfor %}</nav>{% endif %}
+    <article class="ui-panel ui-prose">{{ body }}</article>
+  </div>
+</div>
+{% endblock %}

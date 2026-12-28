@@ -29,12 +29,14 @@
   }[format] || isoDate(date));
   const RANGE_SHORTCUTS = {
     today: ['Hôm nay', () => [today(), today()]],
+    yesterday: ['Hôm qua', () => [addDays(today(), -1), addDays(today(), -1)]],
     7: ['7 ngày qua', () => [addDays(today(), -6), today()]],
     30: ['30 ngày qua', () => [addDays(today(), -29), today()]],
     month: ['Tháng này', () => { const t = today(); return [new Date(t.getFullYear(), t.getMonth(), 1), t]; }],
   };
   const pointShortcut = key => {
     if (key === 'today') return ['Hôm nay', () => today()];
+    if (key === 'yesterday') return ['Hôm qua', () => addDays(today(), -1)];
     if (key === 'now') return ['Bây giờ', () => new Date()];
     if (key === 'tomorrow8') return ['Mai 08:00', () => { const d = addDays(today(), 1); d.setHours(8, 0, 0, 0); return d; }];
     if (key.startsWith('t:')) { const [h, m] = key.slice(2).split(':').map(Number); return [key.slice(2), () => { const d = new Date(); d.setHours(h, m, 0, 0); return d; }]; }

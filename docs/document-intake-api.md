@@ -4,12 +4,25 @@ API này dành cho hệ thống làm sạch dữ liệu gọi vào production. N
 
 ## An toàn và quy tắc vận hành
 
-- Tạo token ở production một lần: `python manage.py generate_document_intake_token --name prefect-production --scope documents:write`.
+- Tạo token tại `/master-data/tokens/`, mục **Intake dữ liệu**, hoặc bằng lệnh ở production: `python manage.py generate_document_intake_token --name prefect-production --scope documents:write`.
 - Lưu giá trị token vào **Prefect Secret** `DOCUMENT_INTAKE_TOKEN`; token thô không được lưu vào database, Git, log hoặc file `.env` cục bộ.
 - Gọi bằng `Authorization: Bearer <token>` và HTTPS. Production cần giới hạn IP/VPN của worker Prefect ở reverse proxy/firewall.
 - Batch có tính idempotent theo `batch_key`; chunk idempotent theo `(batch_key, chunk_no, nội dung)`. Có thể retry HTTP mà không sinh trùng.
 - Mỗi chunk tối đa 1.000 record. Khuyến nghị 500–1.000 record/chunk, timeout 60 giây, retry exponential backoff.
 - Không gửi dữ liệu trực tiếp vào bảng `f_DocumentsDetail`. API lưu staging, chỉ Celery xử lý sau `finalize`.
+
+## Các endpoint
+
+| Method | Đường dẫn | Việc |
+|---|---|---|
+| GET | `/api/integrations/v1/catalog/` | Danh mục mã để mapping |
+| POST | `/api/integrations/v1/batches/` | Tạo batch |
+| POST | `/api/integrations/v1/batches/{batch_key}/chunks/` | Gửi một chunk |
+| POST | `/api/integrations/v1/batches/{batch_key}/finalize/` | Chốt và xử lý |
+| GET | `/api/integrations/v1/batches/{batch_key}/` | Trạng thái |
+| GET | `/api/integrations/v1/batches/{batch_key}/rejections/` | Các dòng bị loại |
+
+Lỗi trả `{"ok": false, "error": "…"}`. 400: dữ liệu sai. 401: token sai hoặc thiếu quyền. 404: không có batch. 409: trùng `batch_key` hoặc `chunk_no` với nội dung khác, thiếu chunk hay record, hoặc batch đã chốt.
 
 ## Luồng chuẩn
 

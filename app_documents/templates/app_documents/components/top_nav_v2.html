@@ -1,4 +1,4 @@
-<nav class="fixed top-0 inset-x-0 z-30 px-2 lg:px-4 bg-white/95 backdrop-blur border-b border-gray-200 shadow-sm{% if admin_docs_nav %} adm-top-nav{% endif %}">
+{% load api_docs %}<nav class="fixed top-0 inset-x-0 z-30 px-2 lg:px-4 bg-white/95 backdrop-blur border-b border-gray-200 shadow-sm{% if admin_docs_nav %} adm-top-nav{% endif %}">
   <div class="max-w-7xl lg:max-w-8xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto rounded-2xl px-4 py-3 flex items-center justify-between gap-3{% if admin_docs_nav %} adm-top-nav-inner{% endif %}">
     <div class="flex items-center gap-3{% if admin_docs_nav %} adm-top-nav-left{% endif %}">
       <a href="{% url 'home' %}" class="flex items-center gap-2">
@@ -28,7 +28,7 @@
               <a href="{% url 'gddb_registration_v2' %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Danh sách giao dịch</a>
               <a href="{% url 'gddb_dashboard' %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">{% if is_admin or is_super_admin %}Dashboard tổng quan{% else %}Dashboard của tôi{% endif %}</a>
               {% if is_admin or is_super_admin %}
-              <a href="{% url 'gddb_registration_v2' %}?tab=api_docs" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Tài liệu API</a>
+              <a href="{% url 'master_data_api_doc' 'gddb' %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Tài liệu API</a>
               <a href="{% url 'gddb_registration_v2' %}?tab=manual" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Submit manual</a>
               <a href="{% url 'gddb_registration_v2' %}?tab=batches" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Quản lý batch</a>
               <a href="{% url 'gddb_registration_v2' %}?tab=configuration" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Cấu hình định danh</a>
@@ -58,14 +58,13 @@
         </div>
         <span class="text-gray-300">•</span>
         <div class="group relative inline-flex items-center">
-          <a href="{% url 'master_data_api_docs' %}" class="inline-flex items-center gap-1 {% if request.resolver_match.url_name == 'master_data_api_docs' or request.resolver_match.url_name == 'master_data_tokens' %}font-semibold text-f88green{% else %}hover:text-f88green{% endif %}">APIs <span class="text-[8px]">⌄</span></a>
+          <a href="{% url 'master_data_api_docs' %}" class="inline-flex items-center gap-1 {% if request.resolver_match.url_name == 'master_data_api_docs' or request.resolver_match.url_name == 'master_data_api_doc' or request.resolver_match.url_name == 'master_data_tokens' %}font-semibold text-f88green{% else %}hover:text-f88green{% endif %}">APIs <span class="text-[8px]">⌄</span></a>
           <div class="absolute left-0 top-full z-50 hidden min-w-[210px] pt-2 group-hover:block group-focus-within:block">
             <div class="overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
               <a href="{% url 'master_data_tokens' %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">API Token</a>
               <div class="mx-3 border-t border-gray-100"></div>
-              <a href="{% url 'master_data_api_docs' %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Master Data · PGD</a>
-              <a href="{% url 'document_intake_documentation' %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Intake dữ liệu</a>
-              <a href="{% url 'gddb_registration_v2' %}?tab=api_docs" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Giao dịch bảo đảm</a>
+              <a href="{% url 'master_data_api_docs' %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">Tất cả tài liệu API</a>
+              {% api_docs_menu as api_docs %}{% for doc in api_docs %}<a href="{% url 'master_data_api_doc' doc.slug %}" class="block px-3 py-2 text-[9px] text-gray-700 hover:bg-gray-50 hover:text-f88green">{{ doc.title }}</a>{% endfor %}
             </div>
           </div>
         </div>

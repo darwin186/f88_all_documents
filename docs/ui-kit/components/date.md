@@ -1,6 +1,6 @@
 # Date (ngày / khoảng ngày / ngày giờ / giờ)
 
-Trạng thái: 🟡 **Đã áp dụng cho**: hai ô khoảng ngày ("Ngày phát sinh", "Ngày nhận") ở thanh lọc Nhận chứng từ v2. Các ô ngày còn lại (ngăn chi tiết, Nhận nhiều, Tạo thùng, các màn khác) vẫn dùng Flatpickr / Flowbite / `<input type="date">` riêng — xem "Legacy map".
+Trạng thái: 🟡 **Đã áp dụng cho**: hai ô khoảng ngày ("Ngày phát sinh", "Ngày nhận") ở thanh lọc Nhận chứng từ v2; toàn bộ ô ngày của Kiểm bản mềm (`app_soft_review`: bộ lọc, Tạo đợt kiểm). Các ô ngày còn lại (ngăn chi tiết, Nhận nhiều, Tạo thùng, các màn khác) vẫn dùng Flatpickr / Flowbite / `<input type="date">` riêng — xem "Legacy map".
 
 Giao diện: ô cùng họ với Select / Combobox (viền, bo góc, vòng focus, nút ✕) + lịch tiếng Việt, tuần bắt đầu thứ Hai, ngày chọn tô xanh F88, khoảng ngày tô xanh nhạt.
 
@@ -44,7 +44,7 @@ Nạp sẵn trong `base_app_documents_v2.html`: `ui-kit.css`, Flatpickr 4.6.13 (
 | `data-max-days="30"` | (range) Tối đa N ngày; quá thì xóa lựa chọn và báo lỗi (`data-max-days-text` đổi câu báo) |
 | `data-step="5"` | Bước phút của bộ chọn giờ |
 | `data-min-time` / `data-max-time` | Giới hạn giờ trong ngày, ví dụ `08:00` / `17:30` |
-| `data-shortcuts` | Lối tắt, phân tách bằng dấu phẩy. Range: `today`, `7`, `30`, `month`. Ngày/giờ: `today`, `now`, `tomorrow8`, `t:HH:MM` (ví dụ `t:17:30`) |
+| `data-shortcuts` | Lối tắt, phân tách bằng dấu phẩy. Range: `today`, `yesterday`, `7`, `30`, `month`. Ngày/giờ: `today`, `yesterday`, `now`, `tomorrow8`, `t:HH:MM` (ví dụ `t:17:30`) |
 | `data-link-min="id"` | Ô này không được sớm hơn giá trị của ô có `id` đó (cặp "Từ — Đến"); "Đến" đang sớm hơn thì tự xóa |
 | `data-default="today"` | Điền sẵn hôm nay |
 | `data-required` hoặc `required` trên input | Bắt buộc (xem "Lỗi") |

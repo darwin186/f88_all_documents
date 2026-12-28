@@ -1,6 +1,6 @@
 # Paginator — phân trang
 
-Trạng thái: 🟡 **Mới, sẵn sàng dùng** — CSS + template dùng chung đã có; các màn hiện tại chưa migrate. Lấy cảm hứng trực tiếp từ paginator Giấy hành chính. [Demo tương tác](../demo/pagination.html).
+Trạng thái: 🟡 **Đã áp dụng cho**: danh sách hợp đồng và chi tiết đợt của Kiểm bản mềm (`app_soft_review`); các màn khác chưa migrate. Lấy cảm hứng trực tiếp từ paginator Giấy hành chính. [Demo tương tác](../demo/pagination.html).
 
 ## Khi dùng
 

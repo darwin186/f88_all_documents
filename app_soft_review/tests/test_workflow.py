@@ -2,7 +2,7 @@ import io
 from datetime import date, timedelta
 from unittest.mock import patch
 
-from django.contrib.auth.models import Group, User
+from django.contrib.auth.models import Group, Permission, User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
@@ -14,12 +14,15 @@ from openpyxl import Workbook, load_workbook
 from app_documents.models import Manager, Region, Shop
 from app_document_campaigns.models import Campaign, CampaignError, CampaignType
 from app_soft_review.access import visible_contracts
-from app_soft_review.models import BatchContract, BookEntry, ImportJob, Lane, Review, ReviewBatch, ReviewCriterion, ReviewGroup, ReviewOutcome, SoftContract
-from app_soft_review.services.books import generate_book
+from app_soft_review.models import AuditLog, BatchContract, BookEntry, ImportJob, Lane, Review, ReviewBatch, ReviewCriterion, ReviewGroup, ReviewOutcome, SoftContract
+from app_soft_review.services.books import generate_book, unbooked_errors
 from app_soft_review.services.catalog import snapshot_catalog
 from app_soft_review.services.importing import HEADERS, normalize, run_import
 from app_soft_review.services.sampling import choose_sample
-from app_soft_review.services.workflow import add_manual, assign_random, confirm_batch, postcheck, preview_batch, reassign, save_review, start_review
+from app_soft_review.services.workflow import (
+    add_manual, assign_random, assign_reviewer, confirm_batch, pause_review, postcheck, preview_batch, reassign,
+    release_contracts, save_review, set_batch_active, start_review,
+)
 
 
 class SamplingTests(SimpleTestCase):
@@ -319,3 +322,221 @@ class WorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         review.refresh_from_db()
         self.assertIsNone(review.first_completed_at)
+
+    def failed_review_in_book(self):
+        """One failed review already in this week's unpublished book, plus a second criterion to use later."""
+        ReviewCriterion.objects.create(code="operations-asset", name="Đăng ký xe", group=ReviewGroup.objects.get(code="operations"))
+        ReviewOutcome.objects.create(lane="operations", code="5", label="Sai khay", is_error=True, supplement_by="shop", error_group="Ảnh")
+        review = self.review()
+        save_review(self.checker, review.pk, 0, {"operations-id": "4"}, "", True)
+        today = timezone.now().date(); week = today - timedelta(days=today.weekday())
+        return review, week, generate_book(self.admin, week)
+
+    def test_unpublished_book_follows_corrected_result(self):
+        review, week, book = self.failed_review_in_book()
+        save_review(self.checker, review.pk, 1, {"operations-id": "5"}, "", True)
+        self.assertEqual(book.campaign.errors.get().checking_issue, "5. Sai khay")
+        save_review(self.checker, review.pk, 2, {"operations-id": "1"}, "", True)
+        self.assertEqual(book.campaign.errors.get().status, CampaignError.Status.EXCLUDED)
+        self.assertFalse(BookEntry.objects.exists())
+        self.assertTrue(AuditLog.objects.filter(action="book.entry_removed", contract=review.member.contract).exists())
+        # The same criterion fails again before publication: the row returns, without a duplicate.
+        save_review(self.checker, review.pk, 3, {"operations-id": "4"}, "", True)
+        generate_book(self.admin, week)
+        error = book.campaign.errors.get()
+        self.assertEqual((error.status, error.checking_issue), (CampaignError.Status.READY, "4. Thiếu ảnh"))
+        self.assertEqual(BookEntry.objects.count(), 1)
+
+    def test_generate_repairs_rows_that_became_stale_earlier(self):
+        review, week, book = self.failed_review_in_book()
+        Review.objects.filter(pk=review.pk).update(answers={"operations-id": "1"}, result="pass", error_count=0)
+        generate_book(self.admin, week)
+        self.assertFalse(book.entries.exists())
+        self.assertEqual(book.campaign.errors.get().status, CampaignError.Status.EXCLUDED)
+
+    def test_row_excluded_by_administrator_is_not_restored(self):
+        review, week, book = self.failed_review_in_book()
+        book.campaign.errors.update(status=CampaignError.Status.EXCLUDED)
+        save_review(self.checker, review.pk, 1, {"operations-id": "5"}, "", True)
+        generate_book(self.admin, week)
+        self.assertEqual(book.campaign.errors.get().status, CampaignError.Status.EXCLUDED)
+
+    def test_published_book_is_immutable_and_late_error_moves_to_next_week(self):
+        review, week, book = self.failed_review_in_book()
+        Campaign.objects.filter(pk=book.campaign_id).update(status=Campaign.Status.ACTIVE)
+        save_review(self.checker, review.pk, 1, {"operations-id": "1", "operations-asset": "4"}, "", True)
+        self.assertEqual(book.entries.get().criterion_code, "operations-id")
+        self.assertEqual(book.campaign.errors.get().status, CampaignError.Status.READY)
+        following = week + timedelta(days=7)
+        self.assertEqual([item["week"] for item in unbooked_errors().values()], [following])
+        with self.assertRaisesRegex(ValidationError, following.strftime("%d/%m/%Y")):
+            generate_book(self.admin, week)
+        late = generate_book(self.admin, following)
+        self.assertEqual(late.entries.get().criterion_code, "operations-asset")
+        self.assertEqual(unbooked_errors(), {})
+
+    def test_late_error_uses_week_it_was_saved_and_skips_published_weeks(self):
+        review, week, book = self.failed_review_in_book()
+        Campaign.objects.filter(pk=book.campaign_id).update(status=Campaign.Status.ACTIVE)
+        third = week + timedelta(days=21)
+        with patch("app_soft_review.services.workflow.timezone.now", return_value=timezone.now() + timedelta(days=21)):
+            save_review(self.checker, review.pk, 1, {"operations-id": "4", "operations-asset": "4"}, "", True)
+        self.assertEqual([item["week"] for item in unbooked_errors().values()], [third])
+        with self.assertRaises(ValidationError):
+            generate_book(self.admin, week + timedelta(days=7))
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("soft_review:books")).context["waiting"], [(third, 1)])
+
+    def test_postcheck_permission_keeps_own_open_assignments_visible(self):
+        review = self.review()
+        permission = Permission.objects.get(codename="add_postcheck")
+        self.checker.user_permissions.add(permission); self.stranger.user_permissions.add(permission)
+        self.assertEqual(visible_contracts(User.objects.get(pk=self.checker.pk)).get(), review.member.contract)
+        self.assertFalse(visible_contracts(User.objects.get(pk=self.stranger.pk)).exists())
+        save_review(self.checker, review.pk, 0, {"operations-id": "1"}, "", True)
+        self.assertTrue(visible_contracts(User.objects.get(pk=self.stranger.pk)).exists())
+
+    def test_pending_filter_keeps_contract_until_every_assigned_lane_is_done(self):
+        review = self.review()
+        other = Review.objects.create(member=review.member, lane=Lane.COMPLIANCE, assigned_to=self.risk)
+        save_review(self.checker, review.pk, 0, {"operations-id": "1"}, "", True)
+        def pending(user, **extra):
+            self.client.force_login(user)
+            page = self.client.get(reverse("soft_review:contracts"), {"date_from": "", "date_to": "", "result": "pending", **extra}).context["page"]
+            return review.member.contract in page.object_list
+        self.assertTrue(pending(self.risk))
+        self.assertFalse(pending(self.checker))
+        self.assertTrue(pending(self.admin))
+        self.assertFalse(pending(self.admin, operations=self.checker.pk))
+        save_review(self.risk, other.pk, 0, {"compliance-id": "1"}, "", True)
+        self.assertFalse(pending(self.admin))
+
+    def test_only_assignee_runs_timer_and_leaving_the_page_pauses_it(self):
+        review = self.review(); now = timezone.now(); clock = "app_soft_review.services.workflow.timezone.now"
+        self.assertIsNone(start_review(self.admin, review.pk).running_since)
+        self.client.force_login(self.admin)
+        url = reverse("soft_review:contract_detail", args=[review.member.contract_id]) + "?tab=review&lane=operations"
+        self.assertNotContains(self.client.get(url), "data-start-url")
+        self.client.force_login(self.checker)
+        self.assertContains(self.client.get(url), "data-pause-url")
+        with patch(clock, return_value=now):
+            session = start_review(self.checker, review.pk).running_since.isoformat()
+        with patch(clock, return_value=now + timedelta(seconds=30)):
+            self.assertIsNotNone(pause_review(self.checker, review.pk, "older-page").running_since)
+            self.assertIsNotNone(pause_review(self.admin, review.pk, session).running_since)
+            response = self.client.post(reverse("soft_review:review_pause", args=[review.pk]), {"session": session})
+        self.assertEqual(response.json(), {"elapsed_seconds": 30, "running": False})
+        with patch(clock, return_value=now + timedelta(hours=16)):
+            start_review(self.checker, review.pk)
+        with patch(clock, return_value=now + timedelta(hours=16, seconds=20)):
+            self.assertEqual(save_review(self.checker, review.pk, 0, {"operations-id": "1"}, "", True).elapsed_seconds, 50)
+        with self.assertRaises(PermissionDenied):
+            pause_review(self.checker2, review.pk, session)
+
+    def test_whoever_saved_the_result_cannot_postcheck_it(self):
+        review = self.review()
+        save_review(self.admin, review.pk, 0, {"operations-id": "1"}, "", True)
+        with self.assertRaises(ValidationError):
+            postcheck(self.admin, review.pk, [], "")
+        other = User.objects.create_user("soft-admin2", is_superuser=True)
+        self.assertIsNotNone(postcheck(other, review.pk, [], "").pk)
+
+    def detail(self, contract):
+        return reverse("soft_review:contract_detail", args=[contract.pk])
+
+    def outside(self, batch):
+        return SoftContract.objects.exclude(membership__batch=batch).order_by("pk").first()
+
+    def test_manual_add_can_choose_reviewers_and_is_atomic(self):
+        batch = self.batch(); contract = self.outside(batch)
+        with self.assertRaises(ValidationError):
+            add_manual(self.admin, contract.pk, batch.pk, {"operations": self.risk.pk})
+        self.assertFalse(BatchContract.objects.filter(contract=contract).exists())
+        self.client.force_login(self.admin)
+        self.client.post(self.detail(contract), {"action": "manual", "batch": batch.pk, "reviewer_operations": self.checker.pk, "reviewer_compliance": ""})
+        self.assertEqual(list(Review.objects.filter(member__contract=contract).values_list("lane", "assigned_to")), [("operations", self.checker.pk)])
+        self.client.post(self.detail(contract) + "?lane=compliance", {"action": "assign", "reviewer": self.risk.pk})
+        self.assertEqual(Review.objects.get(member__contract=contract, lane="compliance").assigned_to, self.risk)
+        with self.assertRaises(ValidationError):
+            assign_reviewer(self.admin, contract.membership.pk, "compliance", self.risk.pk)
+        with self.assertRaises(PermissionDenied):
+            assign_reviewer(self.checker, contract.membership.pk, "compliance", self.risk.pk)
+
+    def test_bad_manual_requests_show_an_error_instead_of_crashing(self):
+        batch = self.batch(); contract = self.outside(batch)
+        self.client.force_login(self.admin)
+        for batch_id in ("", "x", "999999"):
+            self.assertEqual(self.client.post(self.detail(contract), {"action": "manual", "batch": batch_id}).status_code, 200)
+            self.assertLess(self.client.post(reverse("soft_review:manual_add_many"), {"batch": batch_id, "contract_ids": [contract.pk]}).status_code, 400)
+        self.assertFalse(BatchContract.objects.filter(contract=contract).exists())
+
+    def test_list_defaults_to_yesterday_and_reads_ranges_and_old_links(self):
+        today = timezone.now().date()
+        for index, days in enumerate((0, 1, 2)):
+            SoftContract.objects.filter(pk=self.contracts[index].pk).update(business_date=today - timedelta(days=days))
+        self.client.force_login(self.admin); url = reverse("soft_review:contracts")
+        def ids(**params):
+            return {item.pk for item in self.client.get(url, params).context["page"]}
+        first, second, third = (item.pk for item in self.contracts[:3])
+        yesterday, before = (today - timedelta(days=1)).isoformat(), (today - timedelta(days=2)).isoformat()
+        self.assertEqual(ids(), {second})
+        self.assertEqual(ids(dates=f"{before} to {yesterday}"), {second, third})
+        self.assertEqual(ids(date_from=before, date_to=yesterday), {second, third})
+        self.assertEqual(ids(date_from=yesterday), {first, second})
+        self.assertEqual(len(ids(dates="")), 8)
+        self.assertEqual(ids(dates="hôm qua"), set())
+        self.assertEqual(ids(dates=f"{yesterday} to {before}"), set())
+
+    def test_closed_batch_rejects_work_until_reopened(self):
+        review = self.review(); batch = review.member.batch; now = timezone.now()
+        clock = "app_soft_review.services.workflow.timezone.now"
+        with patch(clock, return_value=now):
+            start_review(self.checker, review.pk)
+        with patch(clock, return_value=now + timedelta(seconds=12)):
+            set_batch_active(self.admin, batch.pk, False)
+        review.refresh_from_db()
+        self.assertEqual((review.elapsed_seconds, review.running_since), (12, None))
+        for work in (lambda: assign_random(self.admin, batch.pk, Lane.COMPLIANCE, [self.risk.pk], 1, "s"),
+                     lambda: reassign(self.admin, review.pk, self.checker2.pk),
+                     lambda: add_manual(self.admin, self.outside(batch).pk, batch.pk),
+                     lambda: save_review(self.checker, review.pk, 0, {"operations-id": "1"}, "", True)):
+            with self.assertRaises(ValidationError):
+                work()
+        with self.assertRaises(PermissionDenied):
+            set_batch_active(self.checker, batch.pk, True)
+        self.client.force_login(self.admin); url = reverse("soft_review:batch_detail", args=[batch.pk])
+        self.assertContains(self.client.get(url), "Mở lại đợt")
+        self.client.post(url, {"action": "reopen"})
+        self.assertEqual(save_review(self.checker, review.pk, 0, {"operations-id": "1"}, "", True).result, "pass")
+
+    def test_release_keeps_every_contract_somebody_has_worked_on(self):
+        batch = self.batch()
+        assign_random(self.admin, batch.pk, Lane.OPERATIONS, [self.checker.pk], 4, "s")
+        draft, final = Review.objects.order_by("pk")[:2]
+        save_review(self.checker, draft.pk, 0, {}, "đang xem", False)
+        save_review(self.checker, final.pk, 0, {"operations-id": "1"}, "", True)
+        with self.assertRaises(ValidationError):
+            release_contracts(self.admin, batch.pk, draft.member.contract_id)
+        with self.assertRaises(PermissionDenied):
+            release_contracts(self.checker, batch.pk)
+        self.client.force_login(self.admin); url = reverse("soft_review:batch_detail", args=[batch.pk])
+        self.assertContains(self.client.get(url), "Gỡ 2 HĐ chưa duyệt")
+        self.client.post(url, {"action": "release"})
+        self.assertEqual(set(batch.members.values_list("contract_id", flat=True)), {draft.member.contract_id, final.member.contract_id})
+        self.assertEqual(AuditLog.objects.filter(action="batch.contract_removed").count(), 2)
+        freed = SoftContract.objects.filter(membership__isnull=True).first()
+        self.assertEqual(add_manual(self.admin, freed.pk, batch.pk).contract, freed)
+        self.client.post(self.detail(freed), {"action": "remove"})
+        self.assertFalse(BatchContract.objects.filter(contract=freed).exists())
+
+    def test_forms_use_kit_dates_and_week_choices(self):
+        self.client.force_login(self.admin)
+        for url in (reverse("soft_review:contracts"), reverse("soft_review:batch_create"), reverse("soft_review:books")):
+            html = self.client.get(url).content.decode()
+            self.assertNotIn("<input type=\"month\"", html)
+        page = self.client.get(reverse("soft_review:batch_create"))
+        self.assertContains(page, "data-ui-date", count=3)
+        self.assertContains(page, 'data-link-min="id_date_from"')
+        failed = self.review()
+        save_review(self.checker, failed.pk, 0, {"operations-id": "4"}, "", True)
+        self.assertContains(self.client.get(reverse("soft_review:books")), "1 lỗi chờ")
