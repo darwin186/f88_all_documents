@@ -44,19 +44,26 @@
     </div>
   </form>
 
-  <div class="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
+  <div class="rounded-2xl border border-gray-100 bg-white shadow-sm">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-2.5">
       <div class="text-sm font-semibold text-gray-700">Bảng tra cứu đã nhận</div>
       <div class="flex flex-wrap items-center gap-3">
         <span class="adm-count">{{ paginator.count }} bản ghi</span>
-        <a href="{% url 'admindocuments:parcel_receipt_completed_export' %}{% if export_query %}?{{ export_query }}{% endif %}" class="ui-btn ui-btn-secondary ui-btn-sm" data-export-excel title="Xuất các bản ghi theo bộ lọc đang áp dụng ({{ paginator.count }} bản ghi)">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" /></svg>
-          Xuất Excel
-        </a>
+        <details class="adm-nav-menu" data-export-excel>
+          <summary class="ui-btn ui-btn-secondary ui-btn-sm" title="Xuất theo bộ lọc đang áp dụng">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" /></svg>
+            Xuất Excel <span aria-hidden="true">⌄</span>
+          </summary>
+          <div class="adm-nav-dropdown text-[11px]">
+            {% for item in export_options %}
+            <a href="{% url 'admindocuments:parcel_receipt_completed_export' %}?{{ item.query }}">{{ item.label }} ({{ item.count }})</a>
+            {% endfor %}
+          </div>
+        </details>
         {% include 'admindocuments/includes/pagination.html' with page=page_obj compact=True %}
       </div>
     </div>
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto rounded-b-2xl">
       <table class="min-w-full divide-y divide-gray-100 text-[12px]">
         <thead class="bg-gray-50/80">
           <tr class="text-left text-[10px] uppercase tracking-[0.14em] text-gray-500">

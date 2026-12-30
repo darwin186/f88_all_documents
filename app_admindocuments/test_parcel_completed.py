@@ -74,7 +74,8 @@ class ParcelCompletedScreenTests(TestCase):
         self.assertIn('adm-pagination adm-pagination-compact', html)
         self.assertIn('ui-btn ui-btn-secondary ui-btn-sm', html)
         self.assertIn('data-export-excel', html)
-        self.assertIn('export/?company=F88"', html)  # không mang theo tham số page
+        for scope in ('done', 'pending', 'all'):
+            self.assertIn(f'export/?company=F88&amp;scope={scope}"', html)  # không mang theo tham số page
 
     def _rows(self, params=None):
         response = self.client.get(self.export, params or {})
@@ -101,6 +102,43 @@ class ParcelCompletedScreenTests(TestCase):
         self.assertEqual(record['Loại'], 'Hàng hóa')
         self.assertEqual(len(self._rows({'employee_code': 'NV001'})) - 1, 1)
         self.assertEqual(len(self._rows({'employee_code': 'KHONGCO'})) - 1, 0)
+
+    def _make_pending(self):
+        received, _ = AdmIncomingDispatchStatus.objects.update_or_create(code='pkg_received', defaults={'name': 'Lễ tân tiếp nhận'})
+        archived, _ = AdmIncomingDispatchStatus.objects.update_or_create(code='pkg_archived', defaults={'name': 'Lưu trữ'})
+        for number, company, status in (('PK-4', self.f88, received), ('PK-5', self.nnx, received), ('PK-6', self.f88, archived)):
+            AdmParcelReceipt.objects.create(
+                document_number=number, received_by=self.admin, recipient_name='Người chờ', parcel_type='hoso',
+                sender_unit='Công ty gửi', tracking_code=f'VD-{number}', receiving_company=company,
+                status=status, created_by=self.admin)
+
+    def _export_codes(self, params):
+        response = self.client.get(self.export, params)
+        self.assertEqual(response.status_code, 200)
+        rows = list(load_workbook(BytesIO(response.content)).active.iter_rows(values_only=True))
+        return response, sorted(dict(zip(rows[0], row))['Mã vận đơn'] for row in rows[1:])
+
+    def test_export_scope_pending_and_all(self):
+        self._make_pending()
+        response, codes = self._export_codes({'scope': 'pending'})
+        self.assertIn('buu-kien-chua-nhan-', response['Content-Disposition'])
+        self.assertEqual(codes, ['VD-PK-4', 'VD-PK-5'])  # hàng lưu trữ không tính là chưa nhận
+        response, codes = self._export_codes({'scope': 'all'})
+        self.assertIn('buu-kien-tat-ca-', response['Content-Disposition'])
+        self.assertEqual(codes, ['VD-PK-4', 'VD-PK-5', 'VD001', 'VD002', 'VD003'])
+        for params in ({}, {'scope': 'bậy'}):
+            self.assertEqual(self._export_codes(params)[1], ['VD001', 'VD002', 'VD003'])
+
+    def test_export_scope_keeps_filters_and_status_only_limits_received(self):
+        self._make_pending()
+        self.assertEqual(self._export_codes({'scope': 'pending', 'company': 'F88', 'status': 'pkg_done'})[1], ['VD-PK-4'])
+        self.assertEqual(self._export_codes({'scope': 'all', 'company': 'F88', 'status': 'pkg_done'})[1], ['VD-PK-4', 'VD001'])
+
+    def test_export_menu_shows_counts_matching_the_files(self):
+        self._make_pending()
+        response = self.client.get(self.url, {'company': 'F88'})
+        self.assertEqual([(o['label'], o['count']) for o in response.context['export_options']],
+                         [('Đã nhận', 2), ('Chưa nhận', 1), ('Tất cả', 3)])
 
     def test_export_escapes_spreadsheet_formulas(self):
         rows = self._rows({'status': 'pkg_test_x'})

@@ -2639,8 +2639,19 @@ def parcel_receipt_list(request):
     return render(request, "admindocuments/parcel_receipt_list.html", context)
 
 
-def _completed_parcel_filters(request):
-    """Áp dụng bộ lọc màn hình "Bưu kiện đã nhận" (dùng chung cho danh sách và xuất Excel)."""
+PARCEL_EXPORT_SCOPES = {
+    "done": {"label": "Đã nhận", "sheet": "Bưu kiện đã nhận", "file": "buu-kien-da-nhan"},
+    "pending": {"label": "Chưa nhận", "sheet": "Bưu kiện chưa nhận", "file": "buu-kien-chua-nhan"},
+    "all": {"label": "Tất cả", "sheet": "Tất cả bưu kiện", "file": "buu-kien-tat-ca"},
+}
+
+
+def _completed_parcel_filters(request, scope="done"):
+    """Áp dụng bộ lọc màn hình "Bưu kiện đã nhận" (dùng chung cho danh sách và xuất Excel).
+
+    scope: "done" (đã nhận), "pending" (chưa nhận) hoặc "all". Ô lọc Trạng thái trên màn hình
+    chỉ gồm trạng thái của hàng đã nhận nên không áp dụng cho phần chưa nhận.
+    """
     values = {
         "q": (request.GET.get("q") or "").strip(),
         "recipient": (request.GET.get("recipient") or "").strip(),
@@ -2667,7 +2678,16 @@ def _completed_parcel_filters(request):
         .order_by("-completed_at", "-confirmed_at", "-received_at", "-id")
     )
     base_qs = _completed_parcels_queryset(parcels_qs)
-    parcels_qs = base_qs
+    done_qs = _completed_parcels_queryset(AdmParcelReceipt.objects.all())
+    if values["status"]:
+        done_qs = done_qs.filter(status_id=values["status"])
+    pending_qs = _exclude_hidden_parcels(AdmParcelReceipt.objects.all())
+    in_scope = Q()
+    if scope in ("done", "all"):
+        in_scope |= Q(pk__in=done_qs.values("pk"))
+    if scope in ("pending", "all"):
+        in_scope |= Q(pk__in=pending_qs.values("pk"))
+    parcels_qs = parcels_qs.filter(in_scope)
 
     if values["q"]:
         query = values["q"]
@@ -2706,8 +2726,6 @@ def _completed_parcel_filters(request):
         parcels_qs = parcels_qs.filter(receiving_company_id=values["company"])
     if values["parcel_type"] in AdmParcelReceipt.ParcelType.values:
         parcels_qs = parcels_qs.filter(parcel_type=values["parcel_type"])
-    if values["status"]:
-        parcels_qs = parcels_qs.filter(status_id=values["status"])
 
     def parse_date(value):
         for fmt in ("%d/%m/%Y", "%Y-%m-%d"):
@@ -2758,6 +2776,14 @@ def parcel_receipt_completed_list(request):
 
     export_params = request.GET.copy()
     export_params.pop("page", None)
+    export_params.pop("scope", None)
+    pending_count = _completed_parcel_filters(request, "pending")[0].count()
+    export_counts = {"done": paginator.count, "pending": pending_count, "all": paginator.count + pending_count}
+    export_options = []
+    for scope, meta in PARCEL_EXPORT_SCOPES.items():
+        params = export_params.copy()
+        params["scope"] = scope
+        export_options.append({"label": meta["label"], "count": export_counts[scope], "query": params.urlencode()})
     context = {
         "active": "parcel_receipt_completed_list",
         "screen_key": "parcel_receipt_completed_list",
@@ -2767,7 +2793,7 @@ def parcel_receipt_completed_list(request):
         "page_obj": parcels,
         "paginator": paginator,
         "is_paginated": paginator.num_pages > 1,
-        "export_query": export_params.urlencode(),
+        "export_options": export_options,
         "company_options": options["companies"],
         "type_options": options["parcel_types"],
         "status_options": options["statuses"],
@@ -2786,9 +2812,13 @@ def _excel_text(value):
 @login_required
 def parcel_receipt_completed_export(request):
     if not _has_admin_docs_access(request.user):
-        return HttpResponseForbidden("Bạn không có quyền xuất dữ liệu bưu kiện đã nhận.")
+        return HttpResponseForbidden("Bạn không có quyền xuất dữ liệu bưu kiện.")
 
-    parcels_qs, _filters, _options = _completed_parcel_filters(request)
+    scope = request.GET.get("scope")
+    if scope not in PARCEL_EXPORT_SCOPES:
+        scope = "done"
+    scope_meta = PARCEL_EXPORT_SCOPES[scope]
+    parcels_qs, _filters, _options = _completed_parcel_filters(request, scope)
     local = timezone.get_current_timezone()
 
     def when(value):
@@ -2799,7 +2829,7 @@ def parcel_receipt_completed_export(request):
         return value.strftime("%d/%m/%Y %H:%M")
 
     workbook = Workbook(write_only=True)
-    sheet = workbook.create_sheet("Bưu kiện đã nhận")
+    sheet = workbook.create_sheet(scope_meta["sheet"])
     headers = [
         ("STT", 6), ("Tiếp nhận", 17), ("Hoàn tất", 17), ("Người nhận", 26), ("Mã NV người nhận", 15),
         ("Phòng ban", 22), ("Người nhận thực tế", 26), ("Mã NV người nhận thực tế", 17), ("Đơn vị gửi", 26),
@@ -2851,7 +2881,7 @@ def parcel_receipt_completed_export(request):
         buffer.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    response["Content-Disposition"] = f'attachment; filename="buu-kien-da-nhan-{date.today():%Y%m%d}.xlsx"'
+    response["Content-Disposition"] = f'attachment; filename="{scope_meta["file"]}-{date.today():%Y%m%d}.xlsx"'
     return response
 
 
